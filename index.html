@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ファンタジー理論値トレーナー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -19,6 +19,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Got
 .num{font-family:"Barlow Condensed","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
+html,body,button,.c,.pk,.row{touch-action:manipulation}
+button,.c,.pk,.row,.cards,.slots{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -574,6 +576,9 @@ function setMode(m) {
   if (m === 'ana') renderPicker();
 }
 $('tabP').onclick = () => setMode('practice'); $('tabA').onclick = () => setMode('ana');
+let lastTouch = 0;
+document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 350 && e.target.closest('button,.row,.cards,.slots,.pgrid,.sel')) { e.preventDefault(); e.target.click(); } lastTouch = now; }, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
 bindCfg(); renderStats(); deal(); setMode(store.get('mode', 'practice'));
 }
 </script>
