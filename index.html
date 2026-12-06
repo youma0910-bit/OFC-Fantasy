@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ファンタジー理論値トレーナー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 卓についたままの集中した練習。余計な飾りなし
+   IDEA: ポーカーテーブルのフェルトと、そこに並べるOFCの3段ボード
+   PICTURE: 3段ボードと配られた手札そのもの
+   COLOUR+TYPE: フェルト緑 / 白いカード / 金のアクセント。Zen Kaku Gothic New + Barlow Condensed（数字）
+   LAYOUT: 上に設定、中央にボード、下に手札、右（狭い画面では下）に結果 */
+:root{color-scheme:light dark;--felt:light-dark(#1d6b46,#0f3a27);--felt2:light-dark(#175a3a,#0b2d1e);--rail:light-dark(#0f3d28,#071b12);--bg:light-dark(#eef1ec,#0b1410);--ink:light-dark(#14211a,#e6efe9);--mut:light-dark(#5b6b62,#94a69b);--panel:light-dark(#fff,#13201a);--line:light-dark(#d5ddd7,#22352b);--gold:#f2b632;--red:#d23a2e;--card:#fdfdfb}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--rail);color:#eaf3ee;padding:14px max(4vw,16px)}
+.top .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(20px,2.6vw,26px);line-height:1.1;margin:0;font-weight:900}
+h1 small{display:block;font-size:13px;font-weight:500;color:#a9c4b5;margin-top:3px}
+.set{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.set label{display:flex;align-items:center;gap:6px;font-size:14px;color:#cfe0d6}
+.set select,.set input[type=number]{background:#173a2a;border:1px solid #2f5c45;border-radius:8px;padding:6px 8px;min-height:40px;font-size:16px;color:#fff}
+.set input[type=number]{width:64px}
+details.rules{position:relative}
+details.rules summary{list-style:none;cursor:pointer;font-size:14px;padding:9px 12px;border:1px solid #2f5c45;border-radius:8px;color:#cfe0d6;min-height:40px}
+details.rules summary::-webkit-details-marker{display:none}
+details.rules .pop{position:absolute;right:0;top:46px;z-index:5;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(300px,86vw);box-shadow:0 12px 30px #0005;font-size:14px}
+.pop label{display:flex;gap:8px;align-items:center;color:var(--ink);padding:5px 0}
+.pop p{margin:8px 0 0;color:var(--mut);font-size:13px}
+</style>
+<header class="top"><div class="in">
+  <h1>ファンタジー理論値トレーナー<small>OFCパイナップル・ファンタジーランドの最大ロイヤリティ配置を練習</small></h1>
+  <div class="set">
+    <label>枚数 <select id="optN"><option value="14">14枚（Q）</option><option value="15">15枚（K）</option><option value="16">16枚（A）</option><option value="17">17枚（トリ）</option></select></label>
+    <label>ジョーカー <select id="optJ"><option value="0">なし</option><option value="1">1枚</option><option value="2">2枚</option></select></label>
+    <details class="rules"><summary>継続条件</summary><div class="pop">
+      <label><input type="checkbox" id="stTop"> 上段スリーカード</label>
+      <label><input type="checkbox" id="stBot"> 下段フォーカード以上</label>
+      <p>理論値は「継続（再ファン）できる配置」を最優先し、その中でロイヤリティが最大の配置です。ジョーカーはファールしない範囲で最強の札として扱います。</p>
+    </div></details>
+  </div>
+</div></header>
+
+<style>
+.wrap{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.table{background:radial-gradient(120% 90% at 50% 0%,var(--felt),var(--felt2));border:10px solid var(--rail);border-radius:28px;padding:clamp(12px,2.2vw,24px);color:#eaf3ee;box-shadow:inset 0 2px 30px #0006}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:#cfe3d7}
+.bar b{color:#fff}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-radius:14px;border:2px solid transparent;cursor:pointer;transition:background .15s}
+.row.on{border-color:var(--gold);background:#ffffff12}
+.row .lab{font-weight:900;font-size:15px;line-height:1.2}
+.row .lab span{display:block;font-weight:500;font-size:12px;color:#bcd5c7;margin-top:2px;white-space:nowrap}
+.slots{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.slot{width:var(--cw);aspect-ratio:5/7;border-radius:7px;border:2px dashed #ffffff40;flex:none}
+.info{margin-left:auto;text-align:right;font-size:13px;line-height:1.3;padding-left:8px}
+.info b{display:block;font-size:20px;color:var(--gold)}
+.foul{background:#d23a2e;color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;font-size:14px;margin-top:8px;display:none}
+.hand{margin-top:14px;padding-top:14px;border-top:1px solid #ffffff2a}
+.hand .h{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#cfe3d7;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.cards{display:flex;flex-wrap:wrap;gap:6px;min-height:calc(var(--cw)*1.4)}
+.table{--cw:clamp(38px,5.6vw,58px)}
+.c{width:var(--cw);aspect-ratio:5/7;flex:none;background:var(--card);border-radius:7px;border:1px solid #0003;box-shadow:0 2px 0 #0003,0 4px 10px #0002;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-family:"Barlow Condensed",sans-serif;font-weight:700;padding:0;transition:transform .12s}
+button.c:hover{transform:translateY(-3px)}
+.c .r{font-size:calc(var(--cw)*.5)}.c .s{font-size:calc(var(--cw)*.42);margin-top:2px}
+.c.s0{color:#16201b}.c.s1{color:#d23a2e}.c.s2{color:#2468d8}.c.s3{color:#1b8748}
+.c.jk{background:linear-gradient(150deg,#fff6d8,#f2b632);color:#5a3a00}
+.c.jk .r{font-size:calc(var(--cw)*.36)}
+.c .sub{font-size:calc(var(--cw)*.24);margin-top:3px;color:#5a3a00}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff14;color:#fff;font-weight:700}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#2b1d00}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.kbd{font-size:12px;color:#a9c4b5;margin-top:8px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.row .lab{display:flex;gap:8px;align-items:baseline}.row .lab span{display:inline}.table{border-width:6px;border-radius:18px}}
+</style>
+<style>
+.tabs{max-width:1240px;margin:16px auto 0;padding:0 max(4vw,16px);display:flex;gap:8px}
+.tab{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:700}
+.tab[aria-selected=true]{background:var(--rail);color:#fff;border-color:var(--rail)}
+.wrap.ana .table:not(.picker),.wrap.ana #result,.wrap.ana #statsPan{display:none}
+.wrap:not(.ana) .picker{display:none}
+.picker{--cw:clamp(30px,4.6vw,52px)}
+.pgrid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;margin-bottom:4px}
+.pk{width:100%;aspect-ratio:5/7;border-radius:6px;border:1px solid #0003;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:clamp(11px,2vw,20px);padding:0;opacity:.55;transition:transform .1s,opacity .1s}
+.pk.on{opacity:1;outline:3px solid var(--gold);outline-offset:-1px;transform:translateY(-2px);box-shadow:0 4px 10px #0004}
+.pk.s0{color:#16201b}.pk.s1{color:#d23a2e}.pk.s2{color:#2468d8}.pk.s3{color:#1b8748}
+.pk.jk{background:linear-gradient(150deg,#fff6d8,#f2b632);color:#5a3a00;aspect-ratio:auto;min-height:44px;width:auto;padding:0 16px;flex-direction:row;gap:6px}
+.jrow{display:flex;gap:6px;margin:8px 0 2px}
+.sel{display:flex;flex-wrap:wrap;gap:5px;min-height:calc(var(--cw)*1.4);margin:12px 0;padding:10px;border-radius:12px;background:#00000026}
+.sel .ph{color:#bcd5c7;font-size:14px;align-self:center}
+.anaRes{margin-top:14px}
+.anaRes .mini{--cw:clamp(34px,5vw,50px);background:#00000026;padding:12px}
+.anaRes .mini h3{font-size:16px}
+.anaRes .mini .mr em{width:40px;font-size:13px}
+.anaRes .mini .mr i{font-size:13px}.anaRes .mini .mr i b{font-size:18px}
+.anaMsg{font-size:15px;color:#eaf3ee;margin:6px 0 0}
+</style>
+<nav class="tabs" role="tablist" aria-label="モード">
+  <button class="tab" role="tab" id="tabP" aria-selected="true">練習モード</button>
+  <button class="tab" role="tab" id="tabA" aria-selected="false">解析モード</button>
+</nav>
+<main class="wrap" id="wrap">
+<section class="table picker" aria-label="手札入力">
+  <div class="bar"><span>手札にするカードを選んでください（13〜17枚、ジョーカー可）</span><span>選択 <b class="num" id="selN">0</b> / 17</span></div>
+  <div class="pgrid" id="pgrid"></div>
+  <div class="jrow"><button class="pk jk" type="button" data-c="52">★ ジョーカー1</button><button class="pk jk" type="button" data-c="53">★ ジョーカー2</button></div>
+  <div class="sel" id="selView"></div>
+  <div class="acts" style="margin-top:0">
+    <button class="btn" id="anaClear">選択をクリア</button>
+    <button class="btn" id="anaCopy">練習モードの手札を読み込む</button>
+    <button class="btn" id="anaRand">ランダムに選ぶ</button>
+  </div>
+  <div class="anaRes" id="anaRes"><p class="anaMsg">13枚以上選ぶと、自動で最適解を計算します。</p></div>
+</section>
+<section class="table" aria-label="ボード">
+  <div class="bar"><span id="status">配札中…</span><span>経過 <b class="num" id="timer">0.0</b> 秒</span></div>
+  <div id="board"></div>
+  <div class="foul" id="foulMsg">このままだとファールです（中段 ≤ 下段、上段 ≤ 中段 になっていません）</div>
+  <div class="hand">
+    <div class="h"><span>手札（残り<b id="left"></b>枚・<span id="disc"></span>枚捨て）</span>
+      <button class="btn" id="sortBtn" style="min-height:36px;font-size:14px">並び：ランク順</button></div>
+    <div class="cards" id="hand"></div>
+  </div>
+  <div class="acts">
+    <button class="btn pri" id="submit" disabled>確定して採点</button>
+    <button class="btn" id="undo">1枚戻す</button>
+    <button class="btn" id="clear">配置リセット</button>
+    <button class="btn" id="reveal">答えを見る</button>
+    <button class="btn" id="next">次のハンド</button>
+  </div>
+  <div class="kbd">カードをクリック → 光っている段に置く（満杯なら次の段へ）。置いたカードをクリックで手札に戻す。Enter：採点　Backspace：1枚戻す　N：次のハンド</div>
+</section>
+
+<style>
+.side{display:grid;gap:16px}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.pan h2{font-size:17px;margin:0 0 10px;line-height:1.3}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score div{border-radius:12px;background:light-dark(#f3f6f3,#0f1a15);padding:10px 12px}
+.score span{font-size:13px;color:var(--mut)}
+.score b{display:block;font-size:40px;line-height:1}
+.verdict{font-size:22px;font-weight:900;margin:12px 0 4px;line-height:1.2}
+.verdict.ok{color:#1b8748}.verdict.ng{color:var(--red)}
+.mini{background:radial-gradient(120% 90% at 50% 0%,var(--felt),var(--felt2));border-radius:12px;padding:10px;margin-top:10px;color:#eaf3ee;--cw:34px}
+.mini .mr{display:flex;gap:4px;align-items:center;margin:4px 0;flex-wrap:wrap}
+.mini .mr em{font-style:normal;font-size:12px;width:30px;color:#bcd5c7}
+.mini .mr i{font-style:normal;margin-left:auto;font-size:12px;text-align:right;line-height:1.2}
+.mini .mr i b{color:var(--gold);font-size:15px}
+.mini .disc{opacity:.55}
+.mini h3{font-size:14px;margin:0 0 4px;display:flex;justify-content:space-between}
+.empty{color:var(--mut);font-size:14px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;font-size:14px}
+.stats b{display:block;font-size:26px;line-height:1.1}
+.stats span{color:var(--mut)}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:13px;padding:8px 0 0;min-height:32px}
+.calc{font-size:13px;color:var(--mut)}
+</style>
+<aside class="side">
+  <section class="pan" id="result" aria-live="polite">
+    <h2>結果</h2>
+    <p class="empty" id="resEmpty">13枚を配置して「確定して採点」を押すと、あなたの点数と理論値を比べます。<span class="calc" id="calcState"></span></p>
+    <div id="resBody"></div>
+  </section>
+  <section class="pan" id="statsPan">
+    <h2>成績</h2>
+    <div class="stats">
+      <div><span>ハンド数</span><b class="num" id="sN">0</b></div>
+      <div><span>理論値達成率</span><b class="num" id="sP">–</b></div>
+      <div><span>平均ロス</span><b class="num" id="sL">–</b></div>
+      <div><span>ファール</span><b class="num" id="sF">0</b></div>
+      <div><span>継続逃し</span><b class="num" id="sM">0</b></div>
+      <div><span>平均思考時間</span><b class="num" id="sT">–</b></div>
+      <div><span>直近10ハンド達成</span><b class="num" id="sR">–</b></div>
+    </div>
+    <button class="link" id="resetStats">成績をリセット</button>
+  </section>
+  <section class="pan">
+    <h2>ロイヤリティ表</h2>
+    <div class="calc" style="font-size:13px;line-height:1.7">
+      <b>下段</b> ストレート2 / フラッシュ4 / フルハウス6 / フォーカード10 / ストフラ15 / ロイヤル25<br>
+      <b>中段</b> スリーカード2 / ストレート4 / フラッシュ8 / フルハウス12 / フォーカード20 / ストフラ30 / ロイヤル50<br>
+      <b>上段</b> 66=1 … AA=9（1ランクごと+1）/ 222=10 … AAA=22
+    </div>
+  </section>
+</aside>
+</main>
+
+<script id="solverSrc">
+// ---- OFC Fantasyland solver ----
+// card id: 0..51 = rankIdx*4 + suit (rankIdx 0=2 .. 12=A), 52/53 = joker
+const JK = c => c >= 52;
+const CAT = v => Math.floor(v / 1048576);
+const HAND_JA = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ'];
+
+function pack(cat, ks) { let v = cat; for (let i = 0; i < 5; i++) v = v * 16 + (ks[i] || 0); return v; }
+
+function eval5(cs) {
+  const r = cs.map(c => (c >> 2) + 2).sort((a, b) => b - a);
+  const s = cs.map(c => c & 3);
+  const flush = s.every(x => x === s[0]);
+  const cnt = {}; r.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+  const groups = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
+  const uniq = groups.length;
+  let sh = 0;
+  if (uniq === 5) {
+    if (r[0] - r[4] === 4) sh = r[0];
+    else if (r[0] === 14 && r[1] === 5) sh = 5;
+  }
+  if (sh && flush) return pack(8, [sh]);
+  const c0 = cnt[groups[0]];
+  if (c0 === 4) return pack(7, groups);
+  if (c0 === 3 && uniq === 2) return pack(6, groups);
+  if (flush) return pack(5, r);
+  if (sh) return pack(4, [sh]);
+  if (c0 === 3) return pack(3, groups);
+  if (c0 === 2 && uniq === 3) return pack(2, groups);
+  if (c0 === 2) return pack(1, groups);
+  return pack(0, r);
+}
+function eval3(cs) {
+  const r = cs.map(c => (c >> 2) + 2).sort((a, b) => b - a);
+  if (r[0] === r[2]) return pack(3, [r[0]]);
+  if (r[0] === r[1]) return pack(1, [r[0], r[2]]);
+  if (r[1] === r[2]) return pack(1, [r[1], r[0]]);
+  return pack(0, r);
+}
+const hi = v => Math.floor(v / 65536) % 16;
+
+function botRoy(v) { const c = CAT(v); return [0,0,0,0,2,4,6,10, hi(v) === 14 ? 25 : 15][c]; }
+function midRoy(v) { const c = CAT(v); return [0,0,0,2,4,8,12,20, hi(v) === 14 ? 50 : 30][c]; }
+function topRoy(v) { const c = CAT(v), p = hi(v); if (c === 3) return p + 8; if (c === 1) return p >= 6 ? p - 5 : 0; return 0; }
+
+// all achievable values (desc) for a set of cards that may contain jokers
+function options(cs) {
+  const ev = cs.length === 3 ? eval3 : eval5;
+  const real = cs.filter(c => !JK(c)), nj = cs.length - real.length;
+  if (!nj) return [{ v: ev(cs), sub: [] }];
+  const used = new Set(real), pool = [];
+  for (let c = 0; c < 52; c++) if (!used.has(c)) pool.push(c);
+  const m = new Map();
+  if (nj === 1) for (const a of pool) { const v = ev(real.concat(a)); if (!m.has(v)) m.set(v, [a]); }
+  else for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) {
+    const v = ev(real.concat(pool[i], pool[j])); if (!m.has(v)) m.set(v, [pool[i], pool[j]]);
+  }
+  return [...m.entries()].map(([v, sub]) => ({ v, sub })).sort((a, b) => b.v - a.v);
+}
+function bestLE(opts, cap) { for (const o of opts) if (o.v <= cap) return o; return null; }
+
+function combos(n, k) {
+  const out = [], idx = [];
+  (function rec(st) {
+    if (idx.length === k) { out.push(idx.slice()); return; }
+    for (let i = st; i <= n - (k - idx.length); i++) { idx.push(i); rec(i + 1); idx.pop(); }
+  })(0);
+  return out;
+}
+
+function stayOf(tv, mv, bv, rule) {
+  return (rule.top && CAT(tv) === 3) || (rule.mid && CAT(mv) >= 6) || (rule.bot && CAT(bv) >= 7);
+}
+
+// score a fixed arrangement (arrays of card ids); jokers take the best value that doesn't foul
+function scoreArrangement(top, mid, bot, rule, bonus) {
+  const bo = options(bot)[0];
+  const mo = bestLE(options(mid), bo.v);
+  const to = mo && bestLE(options(top), mo.v);
+  if (!mo || !to) {
+    const mx = options(mid)[0], tx = options(top)[0];
+    return { foul: true, score: 0, roy: 0, rows: { top: tx, mid: mx, bot: bo } };
+  }
+  const rt = topRoy(to.v), rm = midRoy(mo.v), rb = botRoy(bo.v);
+  const stay = stayOf(to.v, mo.v, bo.v, rule);
+  return { foul: false, roy: rt + rm + rb, stay, score: rt + rm + rb + (stay ? bonus : 0),
+    rows: { top: to, mid: mo, bot: bo }, ry: { top: rt, mid: rm, bot: rb } };
+}
+
+function solve(cards, rule, bonus) {
+  const n = cards.length;
+  const fives = combos(n, 5).map(ix => {
+    let mask = 0; ix.forEach(i => mask |= 1 << i);
+    const opts = options(ix.map(i => cards[i]));
+    return { ix, mask, opts, rb: botRoy(opts[0].v), rm: midRoy(opts[0].v) };
+  });
+  const threeMap = new Map(); let maxTop = 0;
+  combos(n, 3).forEach(ix => {
+    let mask = 0; ix.forEach(i => mask |= 1 << i);
+    const opts = options(ix.map(i => cards[i]));
+    threeMap.set(mask, { ix, opts }); maxTop = Math.max(maxTop, topRoy(opts[0].v));
+  });
+  const bots = fives.slice().sort((a, b) => b.rb - a.rb);
+  const mids = fives.slice().sort((a, b) => b.rm - a.rm);
+  const maxMid = mids[0].rm;
+  const full = (1 << n) - 1;
+  let best = null, bestScore = -1; const topMemo = new Map();
+  for (const B of bots) {
+    if (B.rb + maxMid + maxTop + bonus <= bestScore) break;
+    const bo = B.opts[0];
+    for (const M of mids) {
+      if (B.rb + M.rm + maxTop + bonus <= bestScore) break;
+      if (M.mask & B.mask) continue;
+      const mo = bestLE(M.opts, bo.v); if (!mo) continue;
+      const rm = midRoy(mo.v);
+      if (B.rb + rm + maxTop + bonus <= bestScore) continue;
+      const used = B.mask | M.mask;
+      let tl = topMemo.get(used);
+      if (!tl) {
+        tl = []; const rest = [];
+        for (let i = 0; i < n; i++) if (!(used >> i & 1)) rest.push(i);
+        for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) for (let c = b + 1; c < rest.length; c++) {
+          const T = threeMap.get((1 << rest[a]) | (1 << rest[b]) | (1 << rest[c]));
+          for (const o of T.opts) tl.push({ o, T });
+        }
+        tl.sort((x, y) => y.o.v - x.o.v);
+        topMemo.set(used, tl);
+      }
+      let hit = null;
+      for (const e of tl) if (e.o.v <= mo.v) { hit = e; break; }
+      if (!hit) continue;
+      const to = hit.o, T = hit.T;
+      const rt = topRoy(to.v);
+      const stay = stayOf(to.v, mo.v, bo.v, rule);
+      const roy = B.rb + rm + rt, sc = roy + (stay ? bonus : 0);
+      if (sc > bestScore || (sc === bestScore && best && roy === best.roy && bo.v + mo.v + to.v > best.tie)) {
+        bestScore = sc;
+        best = { score: sc, roy, stay, tie: bo.v + mo.v + to.v,
+          top: T.ix.map(i => cards[i]), mid: M.ix.map(i => cards[i]), bot: B.ix.map(i => cards[i]),
+          rows: { top: to, mid: mo, bot: bo }, ry: { top: rt, mid: rm, bot: B.rb } };
+      }
+    }
+  }
+  const usedSet = new Set([...best.top, ...best.mid, ...best.bot]);
+  best.discard = cards.filter(c => !usedSet.has(c));
+  return best;
+}
+if (typeof module !== 'undefined') module.exports = { solve, scoreArrangement, eval5, eval3, options, HAND_JA, CAT };
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const RK = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'], SU = ['♠','♥','♦','♣'];
+const ROWS = [['top','上段',3],['mid','中段',5],['bot','下段',5]];
+const store = { get(k, d) { try { const v = localStorage.getItem('flt_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('flt_' + k, JSON.stringify(v)); } catch (e) {} } };
+
+const PRI = 1000; // 継続を最優先するための内部ボーナス
+let cfg = store.get('cfg2', { n: 16, j: 2, top: true, mid: false, bot: true }); cfg.mid = false;
+let stats = store.get('stats', { n: 0, perfect: 0, loss: 0, foul: 0, time: 0, recent: [] });
+let st = null, sortMode = store.get('sort', 'rank'), timerId = null;
+
+// ---- worker for the solver ----
+let worker = null;
+try {
+  const src = $('solverSrc').textContent + '\nonmessage=e=>{const [id,cards,rule,bonus]=e.data;postMessage([id,solve(cards,rule,bonus),bonus>0?solve(cards,rule,0):null]);};';
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = e => { const [id, a, b] = e.data; if (st && st.id === id) { st.opt = a; st.optPure = b; onSolved(); } else if (ana.id === id) showAna(a, b); };
+  worker.onerror = () => { worker = null; };
+} catch (e) { worker = null; }
+
+function cardLabel(c) { return c >= 52 ? 'JK' : RK[c >> 2] + SU[c & 3]; }
+function cardHTML(c, opts = {}) {
+  const tag = opts.btn ? 'button' : 'div';
+  const at = opts.btn ? ` type="button" data-c="${c}" aria-label="${cardLabel(c)}"` : '';
+  if (c >= 52) return `<${tag} class="c jk"${at}><span class="r">JK</span>${opts.sub != null ? `<span class="sub">→${cardLabel(opts.sub)}</span>` : '<span class="s">★</span>'}</${tag}>`;
+  return `<${tag} class="c s${c & 3}${opts.cls || ''}"${at}><span class="r">${RK[c >> 2]}</span><span class="s">${SU[c & 3]}</span></${tag}>`;
+}
+function rule() { return { top: cfg.top, mid: cfg.mid, bot: cfg.bot }; }
+function handName(v) { const c = CAT(v); if (c === 8 && Math.floor(v / 65536) % 16 === 14) return 'ロイヤルフラッシュ'; return HAND_JA[c]; }
+
+function deal() {
+  const d = [...Array(52).keys()]; for (let i = 0; i < cfg.j; i++) d.push(52 + i);
+  for (let i = d.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [d[i], d[k]] = [d[k], d[i]]; }
+  st = { id: Math.random(), cards: d.slice(0, cfg.n), place: { top: [], mid: [], bot: [] }, active: 'bot', hist: [],
+    t0: performance.now(), done: false, opt: null, optPure: null, revealed: false };
+  clearInterval(timerId); timerId = setInterval(tick, 100);
+  $('resBody').innerHTML = ''; $('resEmpty').style.display = '';
+  $('calcState').textContent = '（理論値を計算中…）';
+  render();
+  const r = rule(), b = PRI;
+  if (worker) worker.postMessage([st.id, st.cards, r, b]);
+  else setTimeout(() => { st.opt = solve(st.cards, r, b); st.optPure = b > 0 ? solve(st.cards, r, 0) : null; onSolved(); }, 30);
+}
+function tick() { if (st && !st.done) $('timer').textContent = ((performance.now() - st.t0) / 1000).toFixed(1); }
+function onSolved() { $('calcState').textContent = '（理論値の計算は完了済み）'; if (st.pending) { st.pending = false; showResult(); } }
+
+function placedSet() { return new Set([...st.place.top, ...st.place.mid, ...st.place.bot]); }
+function nextActive() {
+  if (st.place[st.active].length < (st.active === 'top' ? 3 : 5)) return;
+  for (const [k, , n] of [['bot', 0, 5], ['mid', 0, 5], ['top', 0, 3]]) if (st.place[k].length < n) { st.active = k; return; }
+}
+function place(c) {
+  if (st.done) return;
+  nextActive();
+  const cap = st.active === 'top' ? 3 : 5;
+  if (st.place[st.active].length >= cap) return;
+  st.place[st.active].push(c); st.hist.push(st.active); nextActive(); render();
+}
+function unplace(row, c) {
+  if (st.done) return;
+  st.place[row] = st.place[row].filter(x => x !== c);
+  const i = st.hist.lastIndexOf(row); if (i >= 0) st.hist.splice(i, 1);
+  st.active = row; render();
+}
+function undo() { if (st.done || !st.hist.length) return; const row = st.hist.pop(); st.place[row].pop(); st.active = row; render(); }
+
+function liveEval() {
+  const p = st.place, out = {};
+  if (p.bot.length === 5 && p.mid.length === 5 && p.top.length === 3) return scoreArrangement(p.top, p.mid, p.bot, rule(), PRI);
+  for (const [k, , n] of ROWS) if (p[k].length === n) out[k] = options(p[k])[0];
+  return { partial: out };
+}
+function rowInfo(k, ev) {
+  const o = ev.rows ? ev.rows[k] : ev.partial[k]; if (!o) return '';
+  const roy = k === 'top' ? topRoy(o.v) : k === 'mid' ? midRoy(o.v) : botRoy(o.v);
+  return `<span>${handName(o.v)}</span><b class="num">+${ev.foul ? 0 : roy}</b>`;
+}
+
+function render() {
+  const ev = liveEval();
+  $('board').innerHTML = ROWS.map(([k, name, n]) => {
+    const subs = {}; const o = ev.rows ? ev.rows[k] : ev.partial[k];
+    if (o && o.sub.length) { let i = 0; st.place[k].forEach(c => { if (c >= 52) subs[c] = o.sub[i++]; }); }
+    const cs = st.place[k].map(c => cardHTML(c, { btn: true, sub: subs[c] })).join('') + '<span class="slot"></span>'.repeat(n - st.place[k].length);
+    return `<div class="row${st.active === k && !st.done ? ' on' : ''}" data-row="${k}"><div class="lab">${name}<span>${n}枚</span></div><div class="slots">${cs}<div class="info">${rowInfo(k, ev)}</div></div></div>`;
+  }).join('');
+  $('foulMsg').style.display = ev.foul ? 'block' : 'none';
+  const ps = placedSet();
+  let hand = st.cards.filter(c => !ps.has(c));
+  hand.sort(sortMode === 'rank' ? (a, b) => b - a : (a, b) => ((a & 3) - (b & 3)) * (a < 52 && b < 52) || b - a);
+  $('hand').innerHTML = hand.map(c => cardHTML(c, { btn: true })).join('');
+  const placed = ps.size;
+  $('left').textContent = hand.length; $('disc').textContent = st.cards.length - 13;
+  $('submit').disabled = placed !== 13 || st.done;
+  $('status').innerHTML = st.done ? '採点済み' : `${cfg.n}枚ファンタジー${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}　配置 <b>${placed}</b>/13` + (ev.rows && !ev.foul ? `　現在 <b>${ev.roy}</b>点${ev.stay ? '＋継続' : ''}` : '');
+  $('sortBtn').textContent = '並び：' + (sortMode === 'rank' ? 'ランク順' : 'スート順');
+}
+
+function miniBoard(title, a, score) {
+  const rows = ROWS.map(([k, name]) => {
+    const o = a.rows[k]; let i = 0;
+    const cs = a[k].slice().sort((x, y) => y - x).map(c => cardHTML(c, { sub: c >= 52 ? o.sub[i++] : null })).join('');
+    return `<div class="mr"><em>${name}</em>${cs}<i>${handName(o.v)}<br><b class="num">+${a.foul ? 0 : a.ry ? a.ry[k] : 0}</b></i></div>`;
+  }).join('');
+  const disc = a.discard && a.discard.length ? `<div class="mr disc"><em>捨て</em>${a.discard.map(c => cardHTML(c)).join('')}</div>` : '';
+  return `<div class="mini"><h3><span>${title}</span><span class="num">${score}</span></h3>${rows}${disc}</div>`;
+}
+
+function submit() {
+  if (st.done || placedSet().size !== 13) return;
+  st.done = true; st.time = (performance.now() - st.t0) / 1000; tick();
+  render();
+  if (!st.opt) { st.pending = true; $('resBody').innerHTML = '<p class="empty">理論値を計算中…</p>'; return; }
+  showResult();
+}
+function reveal() {
+  if (st.done) return;
+  st.done = true; st.revealed = true; clearInterval(timerId); render();
+  if (!st.opt) { st.pending = true; $('resBody').innerHTML = '<p class="empty">理論値を計算中…</p>'; return; }
+  showResult();
+}
+function showResult() {
+  clearInterval(timerId);
+  const b = PRI, opt = st.opt;
+  $('resEmpty').style.display = 'none';
+  const stayTxt = s => `<br><span class="calc" style="font-weight:700;color:${s ? '#1b8748' : 'inherit'}">${s ? '継続あり' : '継続なし'}</span>`;
+  let html = '';
+  if (st.revealed) {
+    html += `<div class="verdict">理論値は ${opt.roy} 点${opt.stay ? '＋継続' : ''}</div><p class="calc" style="margin:0">（答えを見たので成績には入りません）</p>`;
+  } else {
+    const p = st.place, me = scoreArrangement(p.top, p.mid, p.bot, rule(), b);
+    me.top = p.top; me.mid = p.mid; me.bot = p.bot;
+    const ps = placedSet(); me.discard = st.cards.filter(c => !ps.has(c));
+    const missStay = !me.foul && opt.stay && !me.stay;
+    const loss = me.foul ? opt.roy : opt.roy - me.roy, perfect = !me.foul && !missStay && loss <= 0;
+    html += `<div class="score"><div><span>あなた</span><b class="num">${me.foul ? 'ファール' : me.roy}</b>${me.foul ? '' : stayTxt(me.stay)}</div><div><span>理論値</span><b class="num">${opt.roy}</b>${stayTxt(opt.stay)}</div></div>`;
+    html += `<div class="verdict ${perfect ? 'ok' : 'ng'}">${perfect ? '理論値達成！' : me.foul ? `ファール（−${opt.roy}点）` : missStay ? `継続を逃しました${loss > 0 ? `（ロイヤリティも−${loss}点）` : ''}` : `−${loss} 点のロス`}</div><p class="calc" style="margin:0">思考時間 ${st.time.toFixed(1)} 秒</p>`;
+    if (!perfect) html += miniBoard('あなたの配置', me, me.foul ? 'ファール' : me.roy + '点' + (me.stay ? '＋継続' : ''));
+    stats.n++; if (perfect) stats.perfect++; stats.loss += Math.max(0, loss); if (me.foul) stats.foul++; if (missStay) stats.miss = (stats.miss || 0) + 1; stats.time += st.time;
+    stats.recent = [...stats.recent, perfect ? 1 : 0].slice(-10); store.set('stats', stats); renderStats();
+  }
+  html += miniBoard(opt.stay ? '理論値（継続優先）' : '理論値', opt, opt.roy + '点' + (opt.stay ? '＋継続' : ''));
+  if (st.optPure && st.optPure.roy > opt.roy) html += miniBoard('参考：継続を捨ててロイヤリティ最大', st.optPure, st.optPure.roy + '点');
+  $('resBody').innerHTML = html;
+}
+function renderStats() {
+  const s = stats;
+  $('sN').textContent = s.n; $('sF').textContent = s.foul; $('sM').textContent = s.miss || 0;
+  $('sP').textContent = s.n ? Math.round(s.perfect / s.n * 100) + '%' : '–';
+  $('sL').textContent = s.n ? (s.loss / s.n).toFixed(1) + '点' : '–';
+  $('sT').textContent = s.n ? (s.time / s.n).toFixed(1) + '秒' : '–';
+  $('sR').textContent = s.recent.length ? s.recent.reduce((a, x) => a + x, 0) + '/' + s.recent.length : '–';
+}
+
+// ---- events ----
+$('board').addEventListener('click', e => {
+  const card = e.target.closest('button.c'), row = e.target.closest('.row');
+  if (!row || st.done) return;
+  if (card) unplace(row.dataset.row, +card.dataset.c); else { st.active = row.dataset.row; render(); }
+});
+$('hand').addEventListener('click', e => { const card = e.target.closest('button.c'); if (card) place(+card.dataset.c); });
+$('submit').onclick = submit; $('undo').onclick = undo; $('next').onclick = deal; $('reveal').onclick = reveal;
+$('clear').onclick = () => { if (st.done) return; st.place = { top: [], mid: [], bot: [] }; st.hist = []; st.active = 'bot'; render(); };
+$('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank'; store.set('sort', sortMode); render(); };
+$('resetStats').onclick = () => { stats = { n: 0, perfect: 0, loss: 0, foul: 0, miss: 0, time: 0, recent: [] }; store.set('stats', stats); renderStats(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select') || mode === 'ana') return;
+  if (e.key === 'Enter') { e.preventDefault(); st.done ? deal() : submit(); }
+  else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
+  else if (e.key === 'n' || e.key === 'N') deal();
+});
+function bindCfg() {
+  $('optN').value = cfg.n; $('optJ').value = cfg.j;
+  $('stTop').checked = cfg.top; $('stBot').checked = cfg.bot;
+  const upd = redeal => { cfg = { n: +$('optN').value, j: +$('optJ').value,
+    top: $('stTop').checked, mid: false, bot: $('stBot').checked }; store.set('cfg2', cfg); if (redeal) deal(); };
+  ['optN', 'optJ'].forEach(id => $(id).onchange = () => upd(true));
+  ['stTop', 'stBot'].forEach(id => $(id).onchange = () => { upd(!st || !st.done); if (ana.sel.length >= 13) anaChanged(); });
+}
+// ---- 解析モード ----
+const ana = { sel: [], id: null, timer: null };
+let mode = 'practice';
+$('pgrid').innerHTML = [0, 1, 2, 3].map(su => [...Array(13).keys()].reverse().map(r => { const c = r * 4 + su;
+  return `<button class="pk s${su}" type="button" data-c="${c}" aria-label="${cardLabel(c)}"><span>${RK[r]}</span><span>${SU[su]}</span></button>`; }).join('')).join('');
+function renderPicker() {
+  const on = new Set(ana.sel);
+  document.querySelectorAll('.picker .pk').forEach(b => { const v = on.has(+b.dataset.c); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
+  $('selN').textContent = ana.sel.length;
+  const sorted = ana.sel.slice().sort((a, b) => b - a);
+  $('selView').innerHTML = sorted.length ? sorted.map(c => cardHTML(c, { btn: true })).join('') : '<span class="ph">まだカードが選ばれていません</span>';
+}
+function anaChanged() {
+  renderPicker(); clearTimeout(ana.timer); ana.id = null;
+  const n = ana.sel.length;
+  if (n < 13) { $('anaRes').innerHTML = `<p class="anaMsg">あと ${13 - n} 枚選ぶと、自動で最適解を計算します。</p>`; return; }
+  $('anaRes').innerHTML = '<p class="anaMsg">最適解を計算中…</p>';
+  ana.timer = setTimeout(() => {
+    const id = Math.random(); ana.id = id; const cards = ana.sel.slice(), r = rule();
+    if (worker) worker.postMessage([id, cards, r, PRI]);
+    else setTimeout(() => showAna(solve(cards, r, PRI), solve(cards, r, 0)), 20);
+  }, 200);
+}
+function showAna(a, b) {
+  let html = miniBoard(a.stay ? '最適解（継続優先）' : '最適解', a, a.roy + '点' + (a.stay ? '＋継続' : ''));
+  if (b && b.roy > a.roy) html += miniBoard('参考：継続を捨ててロイヤリティ最大', b, b.roy + '点');
+  $('anaRes').innerHTML = html;
+}
+function toggleSel(c) {
+  const i = ana.sel.indexOf(c);
+  if (i >= 0) ana.sel.splice(i, 1); else if (ana.sel.length < 17) ana.sel.push(c); else return;
+  anaChanged();
+}
+$('wrap').addEventListener('click', e => { const b = e.target.closest('.picker .pk, #selView button.c'); if (b) toggleSel(+b.dataset.c); });
+$('anaClear').onclick = () => { ana.sel = []; anaChanged(); };
+$('anaCopy').onclick = () => { if (st) { ana.sel = st.cards.slice(); anaChanged(); } };
+$('anaRand').onclick = () => { const d = [...Array(54).keys()]; for (let i = d.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [d[i], d[k]] = [d[k], d[i]]; } ana.sel = d.slice(0, cfg.n); anaChanged(); };
+function setMode(m) {
+  mode = m; store.set('mode', m);
+  $('wrap').classList.toggle('ana', m === 'ana');
+  $('tabP').setAttribute('aria-selected', m !== 'ana'); $('tabA').setAttribute('aria-selected', m === 'ana');
+  if (m === 'ana') renderPicker();
+}
+$('tabP').onclick = () => setMode('practice'); $('tabA').onclick = () => setMode('ana');
+bindCfg(); renderStats(); deal(); setMode(store.get('mode', 'practice'));
+}
+</script>
+</body>
+</html>
