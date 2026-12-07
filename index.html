@@ -140,11 +140,12 @@ button.c:hover{transform:translateY(-3px)}
   <div class="acts">
     <button class="btn pri" id="submit" disabled>確定して採点</button>
     <button class="btn" id="undo">1枚戻す</button>
+    <button class="btn" id="swap">中段⇄下段 入れ替え</button>
     <button class="btn" id="clear">配置リセット</button>
     <button class="btn" id="reveal">答えを見る</button>
     <button class="btn" id="next">次のハンド</button>
   </div>
-  <div class="kbd">カードをクリック → 光っている段に置く（満杯なら次の段へ）。置いたカードをクリックで手札に戻す。Enter：採点　Backspace：1枚戻す　N：次のハンド</div>
+  <div class="kbd">カードをクリック → 光っている段に置く（満杯なら次の段へ）。置いたカードをクリックで手札に戻す。Enter：採点　Backspace：1枚戻す　S：中段⇄下段　N：次のハンド</div>
 </section>
 
 <style>
@@ -417,6 +418,13 @@ function unplace(row, c) {
   const i = st.hist.lastIndexOf(row); if (i >= 0) st.hist.splice(i, 1);
   st.active = row; render();
 }
+function swapRows() {
+  if (st.done) return;
+  [st.place.mid, st.place.bot] = [st.place.bot, st.place.mid];
+  st.hist = st.hist.map(r => r === 'mid' ? 'bot' : r === 'bot' ? 'mid' : r);
+  if (st.active === 'mid') st.active = 'bot'; else if (st.active === 'bot') st.active = 'mid';
+  render();
+}
 function undo() { if (st.done || !st.hist.length) return; const row = st.hist.pop(); st.place[row].pop(); st.active = row; render(); }
 
 function liveEval() {
@@ -447,6 +455,7 @@ function render() {
   const placed = ps.size;
   $('left').textContent = hand.length; $('disc').textContent = st.cards.length - 13;
   $('submit').disabled = placed !== 13 || st.done;
+  $('swap').disabled = st.done || (!st.place.mid.length && !st.place.bot.length);
   $('status').innerHTML = st.done ? '採点済み' : `${cfg.n}枚ファンタジー${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}　配置 <b>${placed}</b>/13` + (ev.rows && !ev.foul ? `　現在 <b>${ev.roy}</b>点${ev.stay ? '＋継続' : ''}` : '');
   $('sortBtn').textContent = '並び：' + (sortMode === 'rank' ? 'ランク順' : 'スート順');
 }
@@ -514,6 +523,7 @@ $('board').addEventListener('click', e => {
   if (card) unplace(row.dataset.row, +card.dataset.c); else { st.active = row.dataset.row; render(); }
 });
 $('hand').addEventListener('click', e => { const card = e.target.closest('button.c'); if (card) place(+card.dataset.c); });
+$('swap').onclick = swapRows;
 $('submit').onclick = submit; $('undo').onclick = undo; $('next').onclick = deal; $('reveal').onclick = reveal;
 $('clear').onclick = () => { if (st.done) return; st.place = { top: [], mid: [], bot: [] }; st.hist = []; st.active = 'bot'; render(); };
 $('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank'; store.set('sort', sortMode); render(); };
@@ -523,6 +533,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); st.done ? deal() : submit(); }
   else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
   else if (e.key === 'n' || e.key === 'N') deal();
+  else if (e.key === 's' || e.key === 'S') swapRows();
 });
 function bindCfg() {
   $('optN').value = cfg.n; $('optJ').value = cfg.j;
