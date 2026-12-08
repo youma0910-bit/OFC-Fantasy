@@ -73,6 +73,11 @@ details.rules .pop{position:absolute;right:0;top:46px;z-index:5;background:var(-
 .wrap.ta #clock{font-size:18px;background:#00000040;padding:4px 12px;border-radius:999px}
 .wrap.ta #clock b{font-size:26px}
 #clock.warn{background:#d23a2e!important;color:#fff}#clock.warn b{color:#fff}
+.total{margin-right:auto;background:#00000040;border-radius:999px;padding:4px 14px;font-weight:700;color:#fff;font-size:15px}
+.total b{color:var(--gold);font-size:24px;margin:0 2px}
+.total .stay{margin-left:6px;background:var(--gold);color:#2b1d00;border-radius:999px;padding:1px 8px;font-size:13px}
+.total.bad{background:#d23a2e}
+.total[hidden]{display:none}
 .foul{background:#d23a2e;color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;font-size:14px;margin-top:8px;display:none}
 .hand{margin-top:14px;padding-top:14px;border-top:1px solid #ffffff2a}
 .hand .h{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#cfe3d7;margin-bottom:8px;gap:8px;flex-wrap:wrap}
@@ -95,6 +100,8 @@ button.c:hover{transform:translateY(-3px)}
 <style>
 .tabs{max-width:1240px;margin:16px auto 0;padding:0 max(4vw,16px);display:flex;gap:8px}
 .tab{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:700}
+.tab{white-space:nowrap}
+@media(max-width:600px){.tabs{gap:6px}.tab{padding:0 12px;font-size:14px;flex:1 1 auto}.tab .lg{display:none}}
 .tab[aria-selected=true]{background:var(--rail);color:#fff;border-color:var(--rail)}
 .wrap.ana .table:not(.picker),.wrap.ana #result,.wrap.ana #statsPan{display:none}
 .wrap:not(.ana) .picker{display:none}
@@ -115,9 +122,9 @@ button.c:hover{transform:translateY(-3px)}
 .anaMsg{font-size:15px;color:#eaf3ee;margin:6px 0 0}
 </style>
 <nav class="tabs" role="tablist" aria-label="モード">
-  <button class="tab" role="tab" id="tabP" aria-selected="true">練習モード</button>
+  <button class="tab" role="tab" id="tabP" aria-selected="true">練習<span class="lg">モード</span></button>
   <button class="tab" role="tab" id="tabT" aria-selected="false">60秒タイムアタック</button>
-  <button class="tab" role="tab" id="tabA" aria-selected="false">解析モード</button>
+  <button class="tab" role="tab" id="tabA" aria-selected="false">解析<span class="lg">モード</span></button>
 </nav>
 <main class="wrap" id="wrap">
 <section class="table picker" aria-label="手札入力">
@@ -133,7 +140,7 @@ button.c:hover{transform:translateY(-3px)}
   <div class="anaRes" id="anaRes"><p class="anaMsg">13枚以上選ぶと、自動で最適解を計算します。</p></div>
 </section>
 <section class="table" aria-label="ボード">
-  <div class="bar"><span id="status">配札中…</span><span id="clock"><span id="clockLab">経過</span> <b class="num" id="timer">0.0</b> 秒</span></div>
+  <div class="bar"><span id="status">配札中…</span><span id="total" class="total"></span><span id="clock"><span id="clockLab">経過</span> <b class="num" id="timer">0.0</b> 秒</span></div>
   <div id="board"></div>
   <div class="foul" id="foulMsg">このままだとファールです（中段 ≤ 下段、上段 ≤ 中段 になっていません）</div>
   <div class="hand">
@@ -413,6 +420,7 @@ function tick() {
   } else { $('timer').textContent = el.toFixed(1); $('clock').classList.remove('warn'); }
 }
 function timeOver() {
+  if (placedSet().size === 13) { st.auto = true; submit(); return; }
   st.done = true; st.timeout = true; st.time = LIMIT; render();
   if (!st.opt) { st.pending = true; $('resEmpty').style.display = 'none'; $('resBody').innerHTML = '<p class="empty">理論値を計算中…</p>'; return; }
   showResult();
@@ -449,8 +457,13 @@ function undo() { if (st.done || !st.hist.length) return; const row = st.hist.po
 function liveEval() {
   const p = st.place, out = {};
   if (p.bot.length === 5 && p.mid.length === 5 && p.top.length === 3) return scoreArrangement(p.top, p.mid, p.bot, rule(), PRI);
-  for (const [k, , n] of ROWS) if (p[k].length === n) out[k] = options(p[k])[0];
-  return { partial: out };
+  let foul = false;
+  if (p.bot.length === 5) out.bot = options(p.bot)[0];
+  if (p.mid.length === 5) { out.mid = out.bot ? bestLE(options(p.mid), out.bot.v) : options(p.mid)[0]; if (!out.mid) { foul = true; out.mid = options(p.mid)[0]; } }
+  if (p.top.length === 3) { const cap = out.mid ? out.mid.v : Infinity; out.top = bestLE(options(p.top), cap); if (!out.top) { foul = true; out.top = options(p.top)[0]; } }
+  const roy = (out.top ? topRoy(out.top.v) : 0) + (out.mid ? midRoy(out.mid.v) : 0) + (out.bot ? botRoy(out.bot.v) : 0);
+  const stay = (cfg.top && out.top && CAT(out.top.v) === 3) || (cfg.bot && out.bot && CAT(out.bot.v) >= 7);
+  return { partial: out, foul, roy: foul ? 0 : roy, stay: !foul && stay };
 }
 function rowInfo(k, ev) {
   const o = ev.rows ? ev.rows[k] : ev.partial[k]; if (!o) return '';
@@ -475,7 +488,11 @@ function render() {
   $('left').textContent = hand.length; $('disc').textContent = st.cards.length - 13;
   $('submit').disabled = placed !== 13 || st.done;
   $('swap').disabled = st.done || (!st.place.mid.length && !st.place.bot.length);
-  $('status').innerHTML = st.done ? '採点済み' : `${cfg.n}枚ファンタジー${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}　配置 <b>${placed}</b>/13` + (ev.rows && !ev.foul ? `　現在 <b>${ev.roy}</b>点${ev.stay ? '＋継続' : ''}` : '');
+  $('status').innerHTML = st.done ? '採点済み' : `${cfg.n}枚ファンタジー${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}　配置 <b>${placed}</b>/13`;
+  const tt = $('total');
+  tt.hidden = st.done;
+  tt.classList.toggle('bad', !!ev.foul);
+  tt.innerHTML = ev.foul ? 'ファール' : `合計 <b class="num">${ev.roy}</b>点${ev.stay ? '<span class="stay">＋継続</span>' : ''}`;
   $('sortBtn').textContent = '並び：' + (sortMode === 'rank' ? 'ランク順' : 'スート順');
 }
 
@@ -522,7 +539,7 @@ function showResult() {
     const missStay = !me.foul && opt.stay && !me.stay;
     const loss = me.foul ? opt.roy : opt.roy - me.roy, perfect = !me.foul && !missStay && loss <= 0;
     html += `<div class="score"><div><span>あなた</span><b class="num"${me.foul ? ' style="font-size:30px;line-height:1.3"' : ''}>${me.foul ? 'ファール' : me.roy}</b>${me.foul ? '' : stayTxt(me.stay)}</div><div><span>理論値</span><b class="num">${opt.roy}</b>${stayTxt(opt.stay)}</div></div>`;
-    html += `<div class="verdict ${perfect ? 'ok' : 'ng'}">${perfect ? '理論値達成！' : me.foul ? `ファール（−${opt.roy}点）` : missStay ? `継続を逃しました${loss > 0 ? `（ロイヤリティも−${loss}点）` : ''}` : `−${loss} 点のロス`}</div><p class="calc" style="margin:0">思考時間 ${st.time.toFixed(1)} 秒</p>`;
+    html += `<div class="verdict ${perfect ? 'ok' : 'ng'}">${perfect ? '理論値達成！' : me.foul ? `ファール（−${opt.roy}点）` : missStay ? `継続を逃しました${loss > 0 ? `（ロイヤリティも−${loss}点）` : ''}` : `−${loss} 点のロス`}</div><p class="calc" style="margin:0">${st.auto ? '時間切れ時点の配置で自動採点' : `思考時間 ${st.time.toFixed(1)} 秒`}</p>`;
     if (!perfect) html += miniBoard('あなたの配置', me, me.foul ? 'ファール' : me.roy + '点' + (me.stay ? '＋継続' : ''));
     stats.n++; if (perfect) stats.perfect++; stats.loss += Math.max(0, loss); if (me.foul) stats.foul++; if (missStay) stats.miss = (stats.miss || 0) + 1; stats.time += st.time;
     stats.recent = [...stats.recent, perfect ? 1 : 0].slice(-10); store.set(statsKey(), stats); renderStats();
