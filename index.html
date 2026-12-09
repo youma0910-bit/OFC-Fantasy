@@ -51,7 +51,7 @@ details.rules .pop{position:absolute;right:0;top:46px;z-index:5;background:var(-
     <details class="rules"><summary>継続条件</summary><div class="pop">
       <label><input type="checkbox" id="stTop"> 上段スリーカード</label>
       <label><input type="checkbox" id="stBot"> 下段フォーカード以上</label>
-      <p>理論値は「継続（再ファン）できる配置」を最優先し、その中でロイヤリティが最大の配置です。ジョーカーはファールしない範囲で最強の札として扱います。</p>
+      <p>理論値は「継続（再ファン）できる配置」を最優先し、その中でロイヤリティが最大の配置です。ジョーカーはバーストしない範囲で最強の札として扱います。</p>
     </div></details>
   </div>
 </div></header>
@@ -142,7 +142,7 @@ button.c:hover{transform:translateY(-3px)}
 <section class="table" aria-label="ボード">
   <div class="bar"><span id="status">配札中…</span><span id="total" class="total"></span><span id="clock"><span id="clockLab">経過</span> <b class="num" id="timer">0.0</b> 秒</span></div>
   <div id="board"></div>
-  <div class="foul" id="foulMsg">このままだとファールです（中段 ≤ 下段、上段 ≤ 中段 になっていません）</div>
+  <div class="foul" id="foulMsg">バーストしています（中段 ≤ 下段、上段 ≤ 中段 になっていません）。直すまで採点できません</div>
   <div class="hand">
     <div class="h"><span>手札（残り<b id="left"></b>枚・<span id="disc"></span>枚捨て）</span>
       <button class="btn" id="sortBtn" style="min-height:36px;font-size:14px">並び：ランク順</button></div>
@@ -195,7 +195,7 @@ button.c:hover{transform:translateY(-3px)}
       <div><span>ハンド数</span><b class="num" id="sN">0</b></div>
       <div><span>理論値達成率</span><b class="num" id="sP">–</b></div>
       <div><span>平均ロス</span><b class="num" id="sL">–</b></div>
-      <div><span>ファール・バースト</span><b class="num" id="sF">0</b></div>
+      <div><span>バースト</span><b class="num" id="sF">0</b></div>
       <div><span>継続逃し</span><b class="num" id="sM">0</b></div>
       <div><span>平均思考時間</span><b class="num" id="sT">–</b></div>
       <div><span>直近10ハンド達成</span><b class="num" id="sR">–</b></div>
@@ -420,7 +420,7 @@ function tick() {
   } else { $('timer').textContent = el.toFixed(1); $('clock').classList.remove('warn'); }
 }
 function timeOver() {
-  if (placedSet().size === 13) { st.auto = true; submit(); return; }
+  if (placedSet().size === 13) { st.auto = true; submit(true); return; }
   st.done = true; st.timeout = true; st.time = LIMIT; render();
   if (!st.opt) { st.pending = true; $('resEmpty').style.display = 'none'; $('resBody').innerHTML = '<p class="empty">理論値を計算中…</p>'; return; }
   showResult();
@@ -486,13 +486,13 @@ function render() {
   $('hand').innerHTML = hand.map(c => cardHTML(c, { btn: true })).join('');
   const placed = ps.size;
   $('left').textContent = hand.length; $('disc').textContent = st.cards.length - 13;
-  $('submit').disabled = placed !== 13 || st.done;
+  $('submit').disabled = placed !== 13 || st.done || !!ev.foul;
   $('swap').disabled = st.done || (!st.place.mid.length && !st.place.bot.length);
   $('status').innerHTML = st.done ? '採点済み' : `${cfg.n}枚ファンタジー${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}　配置 <b>${placed}</b>/13`;
   const tt = $('total');
   tt.hidden = st.done;
   tt.classList.toggle('bad', !!ev.foul);
-  tt.innerHTML = ev.foul ? 'ファール' : `合計 <b class="num">${ev.roy}</b>点${ev.stay ? '<span class="stay">＋継続</span>' : ''}`;
+  tt.innerHTML = ev.foul ? 'バースト' : `合計 <b class="num">${ev.roy}</b>点${ev.stay ? '<span class="stay">＋継続</span>' : ''}`;
   $('sortBtn').textContent = '並び：' + (sortMode === 'rank' ? 'ランク順' : 'スート順');
 }
 
@@ -506,8 +506,9 @@ function miniBoard(title, a, score) {
   return `<div class="mini"><h3><span>${title}</span><span class="num">${score}</span></h3>${rows}${disc}</div>`;
 }
 
-function submit() {
+function submit(force) {
   if (st.done || placedSet().size !== 13) return;
+  if (!force && liveEval().foul) return;
   st.done = true; st.time = (performance.now() - st.t0) / 1000; tick();
   render();
   if (!st.opt) { st.pending = true; $('resBody').innerHTML = '<p class="empty">理論値を計算中…</p>'; return; }
@@ -538,9 +539,9 @@ function showResult() {
     const ps = placedSet(); me.discard = st.cards.filter(c => !ps.has(c));
     const missStay = !me.foul && opt.stay && !me.stay;
     const loss = me.foul ? opt.roy : opt.roy - me.roy, perfect = !me.foul && !missStay && loss <= 0;
-    html += `<div class="score"><div><span>あなた</span><b class="num"${me.foul ? ' style="font-size:30px;line-height:1.3"' : ''}>${me.foul ? 'ファール' : me.roy}</b>${me.foul ? '' : stayTxt(me.stay)}</div><div><span>理論値</span><b class="num">${opt.roy}</b>${stayTxt(opt.stay)}</div></div>`;
-    html += `<div class="verdict ${perfect ? 'ok' : 'ng'}">${perfect ? '理論値達成！' : me.foul ? `ファール（−${opt.roy}点）` : missStay ? `継続を逃しました${loss > 0 ? `（ロイヤリティも−${loss}点）` : ''}` : `−${loss} 点のロス`}</div><p class="calc" style="margin:0">${st.auto ? '時間切れ時点の配置で自動採点' : `思考時間 ${st.time.toFixed(1)} 秒`}</p>`;
-    if (!perfect) html += miniBoard('あなたの配置', me, me.foul ? 'ファール' : me.roy + '点' + (me.stay ? '＋継続' : ''));
+    html += `<div class="score"><div><span>あなた</span><b class="num"${me.foul ? ' style="font-size:30px;line-height:1.3"' : ''}>${me.foul ? 'バースト' : me.roy}</b>${me.foul ? '' : stayTxt(me.stay)}</div><div><span>理論値</span><b class="num">${opt.roy}</b>${stayTxt(opt.stay)}</div></div>`;
+    html += `<div class="verdict ${perfect ? 'ok' : 'ng'}">${perfect ? '理論値達成！' : me.foul ? `バースト（−${opt.roy}点）` : missStay ? `継続を逃しました${loss > 0 ? `（ロイヤリティも−${loss}点）` : ''}` : `−${loss} 点のロス`}</div><p class="calc" style="margin:0">${st.auto ? '時間切れ時点の配置で自動採点' : `思考時間 ${st.time.toFixed(1)} 秒`}</p>`;
+    if (!perfect) html += miniBoard('あなたの配置', me, me.foul ? 'バースト' : me.roy + '点' + (me.stay ? '＋継続' : ''));
     stats.n++; if (perfect) stats.perfect++; stats.loss += Math.max(0, loss); if (me.foul) stats.foul++; if (missStay) stats.miss = (stats.miss || 0) + 1; stats.time += st.time;
     stats.recent = [...stats.recent, perfect ? 1 : 0].slice(-10); store.set(statsKey(), stats); renderStats();
   }
@@ -565,7 +566,7 @@ $('board').addEventListener('click', e => {
 });
 $('hand').addEventListener('click', e => { const card = e.target.closest('button.c'); if (card) place(+card.dataset.c); });
 $('swap').onclick = swapRows;
-$('submit').onclick = submit; $('undo').onclick = undo; $('next').onclick = deal; $('reveal').onclick = reveal;
+$('submit').onclick = () => submit(); $('undo').onclick = undo; $('next').onclick = deal; $('reveal').onclick = reveal;
 $('clear').onclick = () => { if (st.done) return; st.place = { top: [], mid: [], bot: [] }; st.hist = []; st.active = 'bot'; render(); };
 $('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank'; store.set('sort', sortMode); render(); };
 $('resetStats').onclick = () => { stats = { n: 0, perfect: 0, loss: 0, foul: 0, miss: 0, time: 0, recent: [] }; store.set(statsKey(), stats); renderStats(); };
