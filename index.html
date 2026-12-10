@@ -487,6 +487,7 @@ function render() {
   const placed = ps.size;
   $('left').textContent = hand.length; $('disc').textContent = st.cards.length - 13;
   $('submit').disabled = placed !== 13 || st.done || !!ev.foul;
+  $('next').disabled = !st.done;
   $('swap').disabled = st.done || (!st.place.mid.length && !st.place.bot.length);
   $('status').innerHTML = st.done ? '採点済み' : `${cfg.n}枚ファンタジー${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}　配置 <b>${placed}</b>/13`;
   const tt = $('total');
@@ -566,7 +567,7 @@ $('board').addEventListener('click', e => {
 });
 $('hand').addEventListener('click', e => { const card = e.target.closest('button.c'); if (card) place(+card.dataset.c); });
 $('swap').onclick = swapRows;
-$('submit').onclick = () => submit(); $('undo').onclick = undo; $('next').onclick = deal; $('reveal').onclick = reveal;
+$('submit').onclick = () => submit(); $('undo').onclick = undo; $('next').onclick = () => { if (st.done) deal(); }; $('reveal').onclick = reveal;
 $('clear').onclick = () => { if (st.done) return; st.place = { top: [], mid: [], bot: [] }; st.hist = []; st.active = 'bot'; render(); };
 $('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank'; store.set('sort', sortMode); render(); };
 $('resetStats').onclick = () => { stats = { n: 0, perfect: 0, loss: 0, foul: 0, miss: 0, time: 0, recent: [] }; store.set(statsKey(), stats); renderStats(); };
@@ -574,7 +575,7 @@ document.addEventListener('keydown', e => {
   if (e.target.closest('input,select') || mode === 'ana') return;
   if (e.key === 'Enter') { e.preventDefault(); st.done ? deal() : submit(); }
   else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
-  else if (e.key === 'n' || e.key === 'N') deal();
+  else if ((e.key === 'n' || e.key === 'N') && st.done) deal();
   else if (e.key === 's' || e.key === 'S') swapRows();
 });
 function bindCfg() {
