@@ -111,7 +111,7 @@ button.c:hover{transform:translateY(-3px)}
 .tabs{max-width:1240px;margin:16px auto 0;padding:0 max(4vw,16px);display:flex;gap:8px}
 .tab{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:700}
 .tab{white-space:nowrap}
-@media(max-width:600px){.tabs{gap:6px}.tab{padding:0 12px;font-size:14px;flex:1 1 auto}.tab .lg{display:none}}
+@media(max-width:600px){.tabs{gap:6px;flex-wrap:wrap}.tab{padding:0 10px;font-size:14px;flex:1 1 auto;min-height:40px}.tab .lg{display:none}}
 .tab[aria-selected=true]{background:var(--rail);color:#fff;border-color:var(--rail)}
 .wrap.ana .table:not(.picker),.wrap.ana #result,.wrap.ana #statsPan{display:none}
 .wrap:not(.ana) .picker{display:none}
@@ -135,9 +135,60 @@ button.c:hover{transform:translateY(-3px)}
   <button class="tab" role="tab" id="tabP" aria-selected="true">練習<span class="lg">モード</span></button>
   <button class="tab" role="tab" id="tabT" aria-selected="false">60秒タイムアタック</button>
   <button class="tab" role="tab" id="tabC" aria-selected="false">秒数<span class="lg">を</span>指定</button>
+  <button class="tab" role="tab" id="tabV" aria-selected="false">CPU対戦</button>
   <button class="tab" role="tab" id="tabA" aria-selected="false">解析<span class="lg">モード</span></button>
 </nav>
 <main class="wrap" id="wrap">
+<style>
+.wrap:not(.vs) .vsbox,.wrap:not(.vs) #vsPan{display:none}
+.wrap.vs .table:not(.vsbox),.wrap.vs #result,.wrap.vs #statsPan{display:none}
+.vsbox select{background:#173a2a;border:1px solid #2f5c45;border-radius:8px;padding:4px 8px;min-height:38px;font-size:16px;color:#fff}
+.opps{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-bottom:12px}
+.opp{background:#00000030;border-radius:12px;padding:8px 10px;--cw:clamp(24px,3.2vw,32px)}
+.opp h3{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;gap:6px}
+.opp h3 .tag{background:var(--gold);color:#2b1d00;border-radius:999px;padding:0 8px;font-size:12px}
+.opp .orow{display:flex;gap:3px;align-items:center;margin:3px 0;min-height:calc(var(--cw)*1.4)}
+.opp .orow em{font-style:normal;font-size:11px;width:26px;color:#bcd5c7;flex:none}
+.opp .sl{width:var(--cw);aspect-ratio:5/7;border:1px dashed #ffffff35;border-radius:5px;flex:none}
+.opp .hid{font-size:13px;color:#cfe3d7;padding:18px 0;text-align:center}
+.c.lock{cursor:default;box-shadow:none;filter:saturate(.85)}
+.c.newc{outline:2px solid var(--gold);outline-offset:-2px}
+.vsdisc{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:13px;color:#bcd5c7;--cw:26px;margin-top:8px}
+.vsdisc .c{opacity:.6}
+.vres{margin-top:16px;background:var(--panel);color:var(--ink);border-radius:14px;padding:14px}
+.vres table{width:100%;border-collapse:collapse;font-size:14px}
+.vres th,.vres td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.vres th:first-child,.vres td:first-child{text-align:left}
+.vres .scroll{overflow-x:auto}
+@media(max-width:600px){.vres table{font-size:12px}.vres td:nth-child(2){white-space:normal;text-align:left;min-width:7em}.vres th,.vres td{padding:5px 3px}}
+.vres .pos{color:#1b8748;font-weight:700}.vres .neg{color:var(--red);font-weight:700}
+.vres h3{margin:0 0 8px;font-size:17px}
+.vres .mini{margin-top:10px}
+.think{color:var(--gold);font-weight:700}
+.vsbox .bar label{display:flex;align-items:center;gap:6px}
+#vsClock{margin-right:0}#vsClock.warn{background:#d23a2e}
+.toast{color:#ffd77a;font-weight:700}
+</style>
+<section class="table vsbox" aria-label="CPU対戦">
+  <div class="bar"><span id="vsStatus">スタートを押すと配られます</span><span id="vsTotal" class="total" hidden></span><span id="vsClock" class="total" hidden></span><label>時間 <select id="vsT"><option value="0">なし</option><option value="60">60秒</option><option value="90">90秒</option><option value="120">120秒</option></select></label><label>人数 <select id="vsN"><option value="2">2人（CPU1人）</option><option value="3">3人（CPU2人）</option></select></label></div>
+  <div class="opps" id="vsOpps"></div>
+  <div id="vsBoard"></div>
+  <div class="foul" id="vsFoul">このままだとバーストです（中段 ≤ 下段、上段 ≤ 中段 になっていません）</div>
+  <div class="hand">
+    <div class="h"><span id="vsHandLab">手札</span></div>
+    <div class="cards" id="vsHand"></div>
+    <div class="vsdisc" id="vsDisc"></div>
+  </div>
+  <div class="acts">
+    <button class="btn pri" id="vsGo" disabled>確定</button>
+    <button class="btn" id="vsUndo">1枚戻す</button>
+    <button class="btn" id="vsClear">全部戻す</button>
+    <button class="btn" id="vsSwap">中段⇄下段</button>
+    <button class="btn" id="vsNext" disabled>次のハンド</button>
+  </div>
+  <div class="kbd">1st：5枚すべて配置 ／ 2nd〜5th：3枚中2枚を配置（残り1枚は自動で捨て札）。Enter：確定　Backspace：1枚戻す</div>
+  <div id="vsRes"></div>
+</section>
 <section class="table picker" aria-label="手札入力">
   <div class="bar"><span>手札にするカードを選んでください（13〜17枚、ジョーカー可）</span><span>選択 <b class="num" id="selN">0</b> / 17</span></div>
   <div class="pgrid" id="pgrid"></div>
@@ -164,7 +215,7 @@ button.c:hover{transform:translateY(-3px)}
     <button class="btn pri" id="submit" disabled>確定して採点</button>
     <button class="btn" id="undo">1枚戻す</button>
     <button class="btn" id="swap">中段⇄下段 入れ替え</button>
-    <button class="btn" id="clear">配置リセット</button>
+    <button class="btn" id="clear">全部戻す</button>
     <button class="btn" id="reveal">答えを見る</button>
     <button class="btn" id="next">次のハンド</button>
   </div>
@@ -200,6 +251,11 @@ button.c:hover{transform:translateY(-3px)}
     <h2>結果</h2>
     <p class="empty" id="resEmpty">13枚を配置して「確定して採点」を押すと、あなたの点数と理論値を比べます。<span class="calc" id="calcState"></span></p>
     <div id="resBody"></div>
+  </section>
+  <section class="pan" id="vsPan">
+    <h2>対戦成績</h2>
+    <div id="vsTot"></div>
+    <button class="link" id="vsReset">成績をリセット</button>
   </section>
   <section class="pan" id="statsPan">
     <h2 id="statsTitle">成績</h2>
@@ -374,6 +430,118 @@ function solve(cards, rule, bonus) {
 }
 if (typeof module !== 'undefined') module.exports = { solve, scoreArrangement, eval5, eval3, options, HAND_JA, CAT };
 
+// ======== CPU (regular streets) ========
+// fast evaluator: jokers take best rank (suit chosen to allow flush); used only inside CPU rollouts
+function evalAny(cs) {
+  const n = cs.length, ev = n === 3 ? eval3 : eval5;
+  let j = 0; for (const c of cs) if (c >= 52) j++;
+  if (!j) return ev(cs);
+  const real = cs.filter(c => c < 52), used = new Set(real);
+  let fs = -1; if (real.length && real.every(c => (c & 3) === (real[0] & 3))) fs = real[0] & 3; else if (!real.length) fs = 0;
+  const pick = (r, avoid) => { if (fs >= 0 && !used.has(r * 4 + fs) && r * 4 + fs !== avoid) return r * 4 + fs; for (let s = 0; s < 4; s++) { const c = r * 4 + s; if (!used.has(c) && c !== avoid) return c; } return -1; };
+  let best = -1;
+  if (j === 1) { for (let r = 0; r < 13; r++) { const a = pick(r, -1); if (a < 0) continue; const v = ev(real.concat(a)); if (v > best) best = v; } }
+  else for (let r1 = 0; r1 < 13; r1++) for (let r2 = r1; r2 < 13; r2++) {
+    const a = pick(r1, -1); if (a < 0) continue; const b = pick(r2, a); if (b < 0) continue;
+    const v = ev(real.concat(a, b)); if (v > best) best = v;
+  }
+  return best;
+}
+var FL_BONUS = { 12: 6, 13: 9, 14: 30 }; // QQ, KK, AA ; trips 32
+function flEntryCards(tv) { const c = CAT(tv), h = hi(tv); if (c === 3) return 17; if (c === 1 && h >= 12) return h + 2; return 0; }
+function rowStrength(v) { return CAT(v) + hi(v) / 15; }
+function finalScore(tv, mv, bv, inFL) {
+  let s = topRoy(tv) + midRoy(mv) + botRoy(bv);
+  s += 0.35 * (rowStrength(tv) + rowStrength(mv) + rowStrength(bv)) / 3;
+  if (!inFL) { const c = CAT(tv); if (c === 3) s += 32; else if (c === 1 && FL_BONUS[hi(tv)]) s += FL_BONUS[hi(tv)]; }
+  return s;
+}
+var FOUL_SCORE = -14;
+const POP = []; for (let m = 0; m < 1 << 16; m++) { let c = 0, x = m; while (x) { x &= x - 1; c++; } POP[m] = c; }
+
+// state: {place:{top,mid,bot}, hand:[ids], known:[ids], street(0-4), deck:[all ids]}
+function cpuDecide(state, budgetMs) {
+  const P = state.place, hand = state.hand, street = state.street;
+  const knownSet = new Set([...state.known, ...hand, ...P.top, ...P.mid, ...P.bot]);
+  const pool = state.deck.filter(c => !knownSet.has(c));
+  const cap = { top: 3, mid: 5, bot: 5 };
+  const rows = ['top', 'mid', 'bot'];
+  // candidates
+  const cands = [];
+  if (street === 0) {
+    const rec = (i, acc) => {
+      if (i === hand.length) { cands.push({ add: { top: acc.top.slice(), mid: acc.mid.slice(), bot: acc.bot.slice() }, discard: null }); return; }
+      for (const r of rows) if (P[r].length + acc[r].length < cap[r]) { acc[r].push(hand[i]); rec(i + 1, acc); acc[r].pop(); }
+    };
+    rec(0, { top: [], mid: [], bot: [] });
+  } else {
+    for (let d = 0; d < 3; d++) {
+      const keep = hand.filter((_, i) => i !== d);
+      for (const r1 of rows) for (const r2 of rows) {
+        const add = { top: [], mid: [], bot: [] }; add[r1].push(keep[0]); add[r2].push(keep[1]);
+        if (rows.some(r => P[r].length + add[r].length > cap[r])) continue;
+        if (r1 === r2 && cands.some(c => c.discard === hand[d] && c.add[r1].length === 2)) continue;
+        cands.push({ add, discard: hand[d] });
+      }
+    }
+  }
+  if (cands.length === 1) return cands[0];
+  const futStreets = 4 - street;
+  const slotsAfter = 13 - (P.top.length + P.mid.length + P.bot.length) - (street === 0 ? 5 : 2);
+  const fN = futStreets === 0 ? 0 : street === 0 ? slotsAfter : slotsAfter + 1;
+  // universe: fixed placed + hand + future (indices)
+  const base = [...P.top, ...P.mid, ...P.bot, ...hand];
+  const U = base.slice(); const idx = new Map(base.map((c, i) => [c, i]));
+  const fBase = U.length;
+  const maskOf = arr => arr.reduce((m, c) => m | (1 << idx.get(c)), 0);
+  const C5 = new Int32Array(1 << (fBase + fN)), C3 = new Int32Array(1 << (fBase + fN));
+  const val = (m, three) => {
+    const C = three ? C3 : C5; let v = C[m];
+    if (v === 0) { const cs = []; for (let i = 0; m >> i; i++) if (m >> i & 1) cs.push(U[i]); v = evalAny(cs) + 1; C[m] = v; }
+    return v - 1;
+  };
+  const prep = cands.map(c => ({ c, fm: { top: maskOf(P.top.concat(c.add.top)), mid: maskOf(P.mid.concat(c.add.mid)), bot: maskOf(P.bot.concat(c.add.bot)) },
+    need: { top: 3 - P.top.length - c.add.top.length, mid: 5 - P.mid.length - c.add.mid.length, bot: 5 - P.bot.length - c.add.bot.length }, sum: 0, n: 0 }));
+  const fAll = ((1 << fN) - 1);
+  const subsK = []; for (let k = 0; k <= fN; k++) subsK.push([]);
+  for (let m = 0; m <= fAll; m++) subsK[POP[m]].push(m);
+  const inFL = !!state.inFL;
+  function bestCompletion(p) {
+    const nb = p.need.bot, nm = p.need.mid, nt = p.need.top;
+    let best = -Infinity;
+    for (const bm of subsK[nb]) {
+      const bv = val(p.fm.bot | (bm << fBase), false);
+      const r1 = fAll & ~bm;
+      for (const mm of subsK[nm]) {
+        if (mm & ~r1) continue;
+        const mv = val(p.fm.mid | (mm << fBase), false);
+        if (mv > bv) continue;
+        const r2 = r1 & ~mm;
+        for (const tm of subsK[nt]) {
+          if (tm & ~r2) continue;
+          const tv = val(p.fm.top | (tm << fBase), true);
+          if (tv > mv) continue;
+          const s = finalScore(tv, mv, bv, inFL);
+          if (s > best) best = s;
+        }
+      }
+    }
+    return best === -Infinity ? FOUL_SCORE : best;
+  }
+  const t0 = Date.now(); let iter = 0;
+  const maxIter = fN === 0 ? 1 : 400;
+  while (iter < maxIter && (iter < 6 || Date.now() - t0 < (budgetMs || 400))) {
+    // sample futures (common to all candidates)
+    for (let i = 0; i < fN; i++) { const k = i + Math.floor(Math.random() * (pool.length - i)); [pool[i], pool[k]] = [pool[k], pool[i]]; U[fBase + i] = pool[i]; }
+    C5.fill(0); C3.fill(0);
+    for (const p of prep) { p.sum += bestCompletion(p); p.n++; }
+    iter++;
+  }
+  prep.sort((a, b) => b.sum / b.n - a.sum / a.n);
+  return prep[0].c;
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, { cpuDecide, evalAny, flEntryCards });
+
 </script>
 <script>
 {
@@ -475,8 +643,8 @@ function swapRows() {
 }
 function undo() { if (st.done || !st.hist.length) return; const row = st.hist.pop(); st.place[row].pop(); st.active = row; render(); }
 
-function liveEval() {
-  const p = st.place, out = {};
+function liveEval(p = st.place) {
+  const out = {};
   if (p.bot.length === 5 && p.mid.length === 5 && p.top.length === 3) return scoreArrangement(p.top, p.mid, p.bot, rule(), PRI);
   let foul = false;
   if (p.bot.length === 5) out.bot = options(p.bot)[0];
@@ -598,6 +766,7 @@ $('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank';
 $('resetStats').onclick = () => { stats = { n: 0, perfect: 0, loss: 0, foul: 0, miss: 0, time: 0, recent: [] }; store.set(statsKey(), stats); renderStats(); };
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,select') || mode === 'ana') return;
+  if (mode === 'vs') { if (e.key === 'Enter') { e.preventDefault(); if (!$('vsGo').disabled) vsGo(); else if (!$('vsNext').disabled) vsNewHand(); } else if (e.key === 'Backspace') { e.preventDefault(); vsUndo(); } return; }
   if (e.key === 'Enter') { e.preventDefault(); st.done || st.idle ? deal() : submit(); }
   else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
   else if ((e.key === 'n' || e.key === 'N') && (st.done || st.idle)) deal();
@@ -654,11 +823,13 @@ function setMode(m) {
   $('wrap').classList.toggle('ana', m === 'ana');
   $('wrap').classList.toggle('ta', m === 'ta' || m === 'tc');
   $('wrap').classList.toggle('tc', m === 'tc');
-  $('tabP').setAttribute('aria-selected', m === 'practice'); $('tabT').setAttribute('aria-selected', m === 'ta'); $('tabC').setAttribute('aria-selected', m === 'tc'); $('tabA').setAttribute('aria-selected', m === 'ana');
+  $('tabP').setAttribute('aria-selected', m === 'practice'); $('tabT').setAttribute('aria-selected', m === 'ta'); $('tabC').setAttribute('aria-selected', m === 'tc'); $('tabA').setAttribute('aria-selected', m === 'ana'); $('tabV').setAttribute('aria-selected', m === 'vs');
+  $('wrap').classList.toggle('vs', m === 'vs');
   $('clockLab').textContent = m === 'ta' || m === 'tc' ? '残り' : '経過';
   $('statsTitle').textContent = m === 'ta' ? '成績（60秒タイムアタック）' : m === 'tc' ? `成績（${limit()}秒）` : '成績';
   if (m === 'tc') renderSec();
   if (m === 'ana') { renderPicker(); return; }
+  if (m === 'vs') { vsRender(); return; }
   stats = store.get(statsKey(), { n: 0, perfect: 0, loss: 0, foul: 0, time: 0, recent: [] }); renderStats();
   if (!st || st.mode !== m) idle(); else tick();
 }
@@ -680,6 +851,278 @@ $('secIn').addEventListener('change', e => setSec(e.target.value)); $('tabA').on
 let lastTouch = 0;
 document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 350 && e.target.closest('button,.row,.cards,.slots,.pgrid,.sel')) { e.preventDefault(); e.target.click(); } lastTouch = now; }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
+// ---- CPU対戦 ----
+$('tabV').onclick = () => setMode('vs');
+let vw = null; const vpend = new Map();
+try {
+  vw = new Worker(URL.createObjectURL(new Blob([$('solverSrc').textContent + '\nonmessage=e=>{const {id,type,args}=e.data;postMessage({id,r:type==="cpu"?cpuDecide(...args):solve(...args)});};'], { type: 'text/javascript' })));
+  vw.onmessage = e => { const f = vpend.get(e.data.id); vpend.delete(e.data.id); if (f) f(e.data.r); };
+  vw.onerror = () => { vw = null; };
+} catch (e) { vw = null; }
+function wcall(type, args) {
+  return new Promise(res => {
+    if (!vw) { setTimeout(() => res(type === 'cpu' ? cpuDecide(...args) : solve(...args)), 10); return; }
+    const id = Math.random(); vpend.set(id, res); vw.postMessage({ id, type, args });
+  });
+}
+const G = { n: +store.get('vsN', 2), tlim: +store.get('vsT', 0), phase: 'idle', nextFL: [0, 0, 0], hid: 0, think: false, turnStart: 0 };
+G.tot = store.get('vsTot' + G.n, { hands: 0, pts: [0, 0, 0] });
+const STREET = ['1st', '2nd', '3rd', '4th', '5th'];
+const emptyP = () => ({ top: [], mid: [], bot: [] });
+const me = () => G.pl[0];
+function vsDraw(k) { return G.draw.splice(0, k); }
+function vsNewHand() {
+  const d = [...Array(52).keys()]; for (let i = 0; i < cfg.j; i++) d.push(52 + i);
+  for (let i = d.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [d[i], d[k]] = [d[k], d[i]]; }
+  G.deck = d.slice(); G.draw = d.slice(); G.hid++;
+  G.pl = [...Array(G.n)].map((_, i) => ({ name: i ? 'CPU' + i : 'あなた', cpu: i > 0, place: emptyP(), fl: G.nextFL[i] || 0, flCards: [], disc: [], hand: [] }));
+  for (const p of G.pl) if (p.fl) p.flCards = vsDraw(p.fl);
+  G.street = 0; G.phase = 'play'; G.res = null; G.opt = null;
+  const hid = G.hid;
+  for (const p of G.pl) if (p.cpu && p.fl) p.flPromise = wcall('solve', [p.flCards, rule(), PRI]).then(r => { if (G.hid === hid) { p.place = { top: r.top, mid: r.mid, bot: r.bot }; p.disc = r.discard; } });
+  if (me().fl) { me().hand = me().flCards.slice(); vsResetNew(); }
+  else vsDealStreet();
+  G.turnStart = performance.now(); G.toast = '';
+  $('vsRes').innerHTML = '';
+  vsRender();
+}
+function vsResetNew() { G.newc = emptyP(); G.order = []; G.active = 'bot'; vsAdvance(); }
+function vsDealStreet() {
+  for (const p of G.pl) if (!p.fl) p.hand = vsDraw(G.street ? 3 : 5);
+  vsResetNew();
+}
+function rowFull(k) { const n = me().place[k].length + G.newc[k].length; return n >= (k === 'top' ? 3 : 5); }
+function vsAdvance() {
+  if (!rowFull(G.active)) return;
+  for (const k of ['bot', 'mid', 'top']) if (!rowFull(k)) { G.active = k; return; }
+}
+function vsNewCount() { return G.order.length; }
+function vsLimit() { return me().fl ? 13 : G.street ? 2 : 5; }
+function vsPlace(c) {
+  if (G.phase !== 'play' || G.think || vsNewCount() >= vsLimit()) return;
+  vsAdvance(); if (rowFull(G.active)) return;
+  G.newc[G.active].push(c); G.order.push(G.active); vsAdvance(); vsRender();
+}
+function vsUnplace(row, c) {
+  if (G.phase !== 'play' || G.think) return;
+  const i = G.newc[row].indexOf(c); if (i < 0) return;
+  G.newc[row].splice(i, 1); const j = G.order.lastIndexOf(row); if (j >= 0) G.order.splice(j, 1);
+  G.active = row; vsRender();
+}
+function vsClear() { if (G.phase !== 'play' || G.think || !G.order.length) return; G.newc = emptyP(); G.order = []; G.active = 'bot'; vsAdvance(); vsRender(); }
+function vsUndo() { if (G.phase !== 'play' || G.think || !G.order.length) return; const r = G.order.pop(); G.newc[r].pop(); G.active = r; vsRender(); }
+function vsSwap() {
+  if (G.phase !== 'play' || G.think || me().place.mid.length || me().place.bot.length) return;
+  [G.newc.mid, G.newc.bot] = [G.newc.bot, G.newc.mid];
+  G.order = G.order.map(r => r === 'mid' ? 'bot' : r === 'bot' ? 'mid' : r);
+  G.active = G.active === 'mid' ? 'bot' : G.active === 'bot' ? 'mid' : G.active; vsRender();
+}
+function knownFor(p) {
+  const k = [...p.disc];
+  for (const q of G.pl) if (q !== p && !q.fl) k.push(...q.place.top, ...q.place.mid, ...q.place.bot);
+  return k;
+}
+async function vsCpuStreet() {
+  const hid = G.hid;
+  for (const p of G.pl) {
+    if (!p.cpu || p.fl) continue;
+    const r = await wcall('cpu', [{ place: p.place, hand: p.hand, known: knownFor(p), street: G.street, deck: G.deck }, 350]);
+    if (G.hid !== hid) return false;
+    for (const k of ['top', 'mid', 'bot']) p.place[k].push(...r.add[k]);
+    if (r.discard != null) p.disc.push(r.discard);
+    p.hand = []; vsRender();
+  }
+  return true;
+}
+async function vsGo() {
+  if (G.phase !== 'play' || G.think || vsNewCount() !== vsLimit()) return;
+  const m = me(), hid = G.hid;
+  const dt = G.forcedDt || (performance.now() - G.turnStart) / 1000; G.forcedDt = 0;
+  const T = G.tot;
+  if (m.fl) { T.flTime = (T.flTime || 0) + dt; T.flTurns = (T.flTurns || 0) + 1; }
+  else if (G.street === 0) { T.t1Time = (T.t1Time || 0) + dt; T.t1Turns = (T.t1Turns || 0) + 1; }
+  else { T.tsTime = (T.tsTime || 0) + dt; T.tsTurns = (T.tsTurns || 0) + 1; }
+  store.set('vsTot' + G.n, T);
+  for (const k of ['top', 'mid', 'bot']) m.place[k].push(...G.newc[k]);
+  const used = new Set(G.order.length ? [...G.newc.top, ...G.newc.mid, ...G.newc.bot] : []);
+  m.disc.push(...m.hand.filter(c => !used.has(c))); m.hand = []; G.newc = emptyP(); G.order = [];
+  G.think = true; vsRender();
+  if (m.fl) {
+    for (G.street = 0; G.street < 5; G.street++) { for (const p of G.pl) if (!p.fl) p.hand = vsDraw(G.street ? 3 : 5); if (!(await vsCpuStreet())) return; }
+    return vsFinish(hid);
+  }
+  if (!(await vsCpuStreet())) return;
+  G.street++;
+  if (G.street >= 5) return vsFinish(hid);
+  vsDealStreet(); G.think = false; G.turnStart = performance.now(); vsRender();
+}
+function vsTimeout() {
+  G.forcedDt = G.tlim; G.turnStart = performance.now();
+  const m = me(); const used = new Set([...G.newc.top, ...G.newc.mid, ...G.newc.bot]);
+  const rest = m.hand.filter(c => !used.has(c)).sort((a, b) => b - a);
+  while (vsNewCount() < vsLimit() && rest.length) {
+    const k = ['bot', 'mid', 'top'].find(r => !rowFull(r)); if (!k) break;
+    G.newc[k].push(rest.shift()); G.order.push(k);
+  }
+  G.tot.timeouts = (G.tot.timeouts || 0) + 1;
+  G.toast = '時間切れ：残りを自動で配置しました';
+  vsGo();
+}
+setInterval(() => {
+  const c = $('vsClock');
+  const on = G.tlim > 0 && G.phase === 'play' && !G.think;
+  c.hidden = !on; if (!on) return;
+  const left = Math.max(0, G.tlim - (performance.now() - G.turnStart) / 1000);
+  c.innerHTML = `残り <b class="num">${left.toFixed(1)}</b>秒`; c.classList.toggle('warn', left <= 10);
+  if (left <= 0) vsTimeout();
+}, 100);
+async function vsFinish(hid) {
+  G.think = true; vsRender();
+  await Promise.all(G.pl.map(p => p.flPromise || null));
+  if (me().fl) G.opt = await wcall('solve', [me().flCards, rule(), PRI]);
+  if (G.hid !== hid) return;
+  const R = G.pl.map(p => { const s = scoreArrangement(p.place.top, p.place.mid, p.place.bot, rule(), PRI); return s; });
+  const pts = G.pl.map(() => 0);
+  for (let i = 0; i < G.n; i++) for (let j = i + 1; j < G.n; j++) {
+    const a = R[i], b = R[j]; let v = 0;
+    if (a.foul && b.foul) v = 0;
+    else if (a.foul) v = -(6 + b.roy);
+    else if (b.foul) v = 6 + a.roy;
+    else { let w = 0; for (const k of ['top', 'mid', 'bot']) w += Math.sign(a.rows[k].v - b.rows[k].v); v = (Math.abs(w) === 3 ? w * 2 : w) + a.roy - b.roy; }
+    pts[i] += v; pts[j] -= v;
+  }
+  G.nextFL = G.pl.map((p, i) => R[i].foul ? 0 : p.fl ? (R[i].stay ? p.fl : 0) : flEntryCards(R[i].rows.top.v));
+  G.tot.hands++; pts.forEach((v, i) => G.tot.pts[i] += v);
+  const T = G.tot, r0 = R[0];
+  if (me().fl) {
+    T.flH = (T.flH || 0) + 1;
+    if (G.opt) {
+      const miss = !r0.foul && G.opt.stay && !r0.stay, loss = r0.foul ? G.opt.roy : Math.max(0, G.opt.roy - r0.roy);
+      if (!r0.foul && !miss && loss <= 0) T.flPerf = (T.flPerf || 0) + 1;
+      T.flLoss = (T.flLoss || 0) + loss; if (miss) T.flMiss = (T.flMiss || 0) + 1;
+    }
+    if (r0.foul) T.flBust = (T.flBust || 0) + 1;
+    if (r0.stay && !r0.foul) T.flStay = (T.flStay || 0) + 1;
+  } else {
+    T.regH = (T.regH || 0) + 1;
+    if (r0.foul) T.regBust = (T.regBust || 0) + 1;
+    if (G.nextFL[0]) { T.flIn = (T.flIn || 0) + 1; if (G.nextFL[0] >= 16) T.flInA = (T.flInA || 0) + 1; }
+    T.regRoy = (T.regRoy || 0) + (r0.foul ? 0 : r0.roy);
+  }
+  store.set('vsTot' + G.n, G.tot);
+  G.res = { R, pts }; G.phase = 'done'; G.think = false;
+  vsRender(); vsRenderRes();
+}
+function oppHTML(p, i) {
+  const done = G.phase === 'done';
+  const flTag = p.fl ? `<span class="tag">ファンタジー${p.fl}枚</span>` : '';
+  const pts = G.res ? G.res.pts[i] : null;
+  const head = `<h3><span>${p.name} ${flTag}</span>${pts != null ? `<span class="num ${pts >= 0 ? '' : ''}">${pts > 0 ? '+' : ''}${pts}</span>` : ''}</h3>`;
+  if (p.fl && !done) return `<div class="opp">${head}<div class="hid">ファンタジー中（終了時に公開）</div></div>`;
+  const rows = [['top', '上', 3], ['mid', '中', 5], ['bot', '下', 5]].map(([k, nm, n]) =>
+    `<div class="orow"><em>${nm}</em>${p.place[k].map(c => cardHTML(c)).join('')}${'<span class="sl"></span>'.repeat(n - p.place[k].length)}</div>`).join('');
+  return `<div class="opp">${head}${rows}</div>`;
+}
+function vsRender() {
+  if (mode !== 'vs') return;
+  $('vsN').value = G.n;
+  if (G.phase === 'play' && !G.think && G.toast && performance.now() - G.turnStart > 4000) G.toast = '';
+  const idle = G.phase === 'idle';
+  $('vsOpps').innerHTML = idle ? '' : G.pl.slice(1).map((p, i) => oppHTML(p, i + 1)).join('');
+  const m = idle ? { place: emptyP(), hand: [], disc: [], fl: G.nextFL[0] } : me();
+  const nc = idle ? emptyP() : G.newc;
+  const comb = { top: m.place.top.concat(nc.top), mid: m.place.mid.concat(nc.mid), bot: m.place.bot.concat(nc.bot) };
+  const ev = liveEval(comb);
+  $('vsBoard').innerHTML = ROWS.map(([k, name, n]) => {
+    const o = ev.rows ? ev.rows[k] : ev.partial[k]; const subs = {};
+    if (o && o.sub.length) { let i = 0; comb[k].forEach(c => { if (c >= 52) subs[c] = o.sub[i++]; }); }
+    const cs = m.place[k].map(c => cardHTML(c, { cls: ' lock', sub: subs[c] })).join('') + nc[k].map(c => cardHTML(c, { btn: true, cls: ' newc', sub: subs[c] })).join('') + '<span class="slot"></span>'.repeat(n - comb[k].length);
+    return `<div class="row${G.active === k && G.phase === 'play' && !G.think ? ' on' : ''}" data-row="${k}"><div class="lab">${name}<span>${n}枚</span></div><div class="slots">${cs}<div class="info">${rowInfo(k, ev)}</div></div></div>`;
+  }).join('');
+  $('vsFoul').style.display = ev.foul && G.phase === 'play' ? 'block' : 'none';
+  const used = new Set([...nc.top, ...nc.mid, ...nc.bot]);
+  const hand = (m.hand || []).filter(c => !used.has(c)).sort((a, b) => b - a);
+  if (idle) $('vsHand').innerHTML = `<button class="start" id="vsStart" type="button">スタート<small>${G.n}人対戦${cfg.j ? `・ジョーカー${cfg.j}枚` : ''}</small></button>`;
+  else if (G.phase === 'done') $('vsHand').innerHTML = '';
+  else $('vsHand').innerHTML = hand.map(c => cardHTML(c, { btn: true })).join('');
+  $('vsDisc').innerHTML = !idle && m.disc.length ? '捨て札 ' + m.disc.map(c => cardHTML(c)).join('') : '';
+  const tt = $('vsTotal'); tt.hidden = idle || G.phase === 'done';
+  tt.classList.toggle('bad', !!ev.foul); tt.innerHTML = ev.foul ? 'バースト' : `合計 <b class="num">${ev.roy}</b>点${ev.stay ? '<span class="stay">＋継続</span>' : ''}`;
+  let st = '';
+  if (idle) st = 'スタートを押すと配られます';
+  else if (G.phase === 'done') st = `ハンド終了`;
+  else if (G.think) st = '<span class="think">CPU思考中…</span>';
+  else if (m.fl) st = `<b>ファンタジー ${m.fl}枚</b>　13枚を配置（配置 ${vsNewCount()}/13）`;
+  else st = `<b>${STREET[G.street]}</b>　${G.street ? '3枚中2枚を配置' : '5枚すべて配置'}（${vsNewCount()}/${vsLimit()}）`;
+  if (G.toast && !idle && G.phase !== 'done') st += `　<span class="toast">${G.toast}</span>`;
+  $('vsStatus').innerHTML = st;
+  $('vsHandLab').textContent = idle ? '手札' : m.fl ? `手札（${m.fl}枚から13枚）` : `手札（${STREET[Math.min(G.street, 4)]}）`;
+  $('vsGo').disabled = G.phase !== 'play' || G.think || vsNewCount() !== vsLimit();
+  $('vsGo').textContent = m.fl ? '確定してCPUの進行を待つ' : G.street === 4 ? '確定してショーダウン' : '確定して次のストリートへ';
+  $('vsUndo').disabled = $('vsClear').disabled = G.phase !== 'play' || G.think || !G.order || !G.order.length;
+  $('vsSwap').disabled = G.phase !== 'play' || G.think || idle || m.place.mid.length > 0 || m.place.bot.length > 0;
+  $('vsNext').disabled = G.phase !== 'done';
+  renderVsTot();
+}
+function renderVsTot() {
+  const names = ['あなた', 'CPU1', 'CPU2'].slice(0, G.n);
+  const T = G.tot, pct = (a, b) => b ? Math.round((a || 0) / b * 100) + '%' : '–';
+  const cell = (lab, v, sub) => `<div><span>${lab}</span><b class="num">${v}</b>${sub ? `<span class="calc">${sub}</span>` : ''}</div>`;
+  $('vsTot').innerHTML = `<div class="calc" style="margin-bottom:6px">${G.n}人対戦・${T.hands}ハンド</div>
+    <div class="stats">${names.map((nm, i) => cell(nm, (T.pts[i] > 0 ? '+' : '') + T.pts[i], T.hands ? `平均 ${(T.pts[i] / T.hands).toFixed(1)}` : '')).join('')}</div>
+    <h2 style="margin:16px 0 8px">平場（あなた）</h2>
+    <div class="stats">
+      ${cell('ハンド数', T.regH || 0)}
+      ${cell('バースト率', pct(T.regBust, T.regH), T.regH ? `${T.regBust || 0}回` : '')}
+      ${cell('ファンタジー突入率', pct(T.flIn, T.regH), T.regH ? `${T.flIn || 0}回` : '')}
+      ${cell('うちAA以上', pct(T.flInA, T.regH), T.regH ? `${T.flInA || 0}回` : '')}
+      ${cell('平均ロイヤリティ', T.regH ? ((T.regRoy || 0) / T.regH).toFixed(1) : '–')}
+      ${(() => { const n = (T.t1Turns || 0) + (T.tsTurns || 0); return cell('平均思考時間', n ? (((T.t1Time || 0) + (T.tsTime || 0)) / n).toFixed(1) + '秒' : '–', n ? '1手あたり' : ''); })()}
+    </div>
+    <h2 style="margin:16px 0 8px">ファンタジー（あなた）</h2>
+    <div class="stats">
+      ${cell('ファンタジー回数', T.flH || 0)}
+      ${cell('理論値達成率', pct(T.flPerf, T.flH), T.flH ? `${T.flPerf || 0}回` : '')}
+      ${cell('平均ロス', T.flH ? ((T.flLoss || 0) / T.flH).toFixed(1) + '点' : '–')}
+      ${cell('継続率', pct(T.flStay, T.flH), T.flH ? `${T.flStay || 0}回` : '')}
+      ${cell('継続逃し', T.flMiss || 0)}
+      ${cell('バースト', T.flBust || 0)}
+      ${cell('平均思考時間', T.flTurns ? (T.flTime / T.flTurns).toFixed(1) + '秒' : '–')}
+    </div>${T.timeouts ? `<p class="calc" style="margin:10px 0 0">時間切れ（自動配置）：${T.timeouts}回</p>` : ''}`;
+}
+function vsRenderRes() {
+  const { R, pts } = G.res;
+  const rowsTxt = (r) => r.foul ? '<span class="neg">バースト</span>' : `${handName(r.rows.top.v)} / ${handName(r.rows.mid.v)} / ${handName(r.rows.bot.v)}`;
+  let h = `<div class="vres"><h3>ショーダウン</h3><div class="scroll"><table><thead><tr><th>プレイヤー</th><th>役（上 / 中 / 下）</th><th>ロイヤリティ</th><th>このハンド</th><th>次</th></tr></thead><tbody>`;
+  G.pl.forEach((p, i) => {
+    const nf = G.nextFL[i];
+    h += `<tr><td>${p.name}${p.fl ? '（FL）' : ''}</td><td>${rowsTxt(R[i])}</td><td class="num">${R[i].foul ? 0 : R[i].roy}</td><td class="num ${pts[i] > 0 ? 'pos' : pts[i] < 0 ? 'neg' : ''}">${pts[i] > 0 ? '+' : ''}${pts[i]}</td><td>${nf ? `ファンタジー${nf}枚` : '—'}</td></tr>`;
+  });
+  h += '</tbody></table></div>';
+  if (me().fl && G.opt) {
+    const r = R[0], opt = G.opt;
+    const miss = !r.foul && opt.stay && !r.stay, loss = r.foul ? opt.roy : opt.roy - r.roy;
+    h += `<p style="margin:12px 0 0;font-weight:700">ファンタジーの理論値：${opt.roy}点${opt.stay ? '＋継続' : ''}　→ ${!r.foul && !miss && loss <= 0 ? '<span class="pos">理論値達成！</span>' : `<span class="neg">${r.foul ? 'バースト' : miss ? '継続を逃しました' : `−${loss}点`}</span>`}</p>`;
+    h += miniBoard(opt.stay ? '理論値（継続優先）' : '理論値', opt, opt.roy + '点' + (opt.stay ? '＋継続' : ''));
+  }
+  h += `<p class="calc" style="margin:10px 0 0">得点：各段の勝ち1点・3段全勝で+3点（計6点）＋ロイヤリティ差。バーストは6点＋相手のロイヤリティを支払い。ファンタジー：上段QQ=14枚・KK=15枚・AA=16枚・スリーカード=17枚、継続は前回と同じ枚数。</p></div>`;
+  $('vsRes').innerHTML = h;
+}
+$('vsBoard').addEventListener('click', e => {
+  const card = e.target.closest('button.c'), row = e.target.closest('.row');
+  if (!row || G.phase !== 'play' || G.think) return;
+  if (card) vsUnplace(row.dataset.row, +card.dataset.c); else { G.active = row.dataset.row; vsRender(); }
+});
+$('vsHand').addEventListener('click', e => {
+  if (e.target.closest('#vsStart')) { vsNewHand(); return; }
+  const card = e.target.closest('button.c'); if (card) vsPlace(+card.dataset.c);
+});
+$('vsGo').onclick = vsGo; $('vsUndo').onclick = vsUndo; $('vsClear').onclick = vsClear; $('vsSwap').onclick = vsSwap; $('vsNext').onclick = () => { if (G.phase === 'done') vsNewHand(); };
+$('vsT').value = G.tlim;
+$('vsT').onchange = () => { G.tlim = +$('vsT').value; store.set('vsT', G.tlim); G.turnStart = performance.now(); vsRender(); };
+$('vsN').onchange = () => { G.n = +$('vsN').value; store.set('vsN', G.n); G.tot = store.get('vsTot' + G.n, { hands: 0, pts: [0, 0, 0] }); G.phase = 'idle'; G.hid++; G.think = false; G.nextFL = [0, 0, 0]; $('vsRes').innerHTML = ''; vsRender(); };
+$('vsReset').onclick = () => { G.tot = { hands: 0, pts: [0, 0, 0] }; store.set('vsTot' + G.n, G.tot); renderVsTot(); };
+
 bindCfg(); setMode(store.get('mode', 'practice'));
 }
 </script>
