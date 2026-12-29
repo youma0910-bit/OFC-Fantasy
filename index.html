@@ -1185,7 +1185,7 @@ function loadSB() {
   });
 }
 async function makeTransport(room, onMsg, onPeers) {
-  const meta = { id: O.id, name: O.name, host: O.isHost, t: Date.now() };
+  const meta = O.meta = { id: O.id, name: O.name, host: O.isHost, t: Date.now(), tlim: O.isHost ? +store.get('olT', 0) : 0 };
   if (SB_URL && SB_KEY) {
     const sb = await loadSB();
     const client = sb.createClient(SB_URL, SB_KEY);
@@ -1203,7 +1203,7 @@ async function makeTransport(room, onMsg, onPeers) {
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(to); rej(new Error('サーバーに接続できませんでした（' + status + '）')); }
       });
     });
-    return { send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), close: () => { try { ch.unsubscribe(); client.removeChannel(ch); } catch (e) {} }, online: true };
+    return { update: () => ch.track(O.meta), send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), close: () => { try { ch.unsubscribe(); client.removeChannel(ch); } catch (e) {} }, online: true };
   }
   // test transport: tabs of the same browser
   const bc = new BroadcastChannel('ofc-' + room); const seen = new Map();
@@ -1211,7 +1211,7 @@ async function makeTransport(room, onMsg, onPeers) {
   const report = () => { const now = Date.now(); const list = []; for (const [k, v] of seen) if (now - v.at < 6000) list.push(v.meta); list.sort((a, b) => a.t - b.t); onPeers(list); };
   bc.onmessage = e => { const m = e.data; if (m.t === '_hi') { seen.set(m.meta.id, { meta: m.meta, at: Date.now() }); report(); } else if (m.t === '_bye') { seen.delete(m.id); report(); } else onMsg(m); };
   beat(); const iv = setInterval(beat, 2000);
-  return { send: m => { bc.postMessage(m); setTimeout(() => onMsg(m), 0); }, close: () => { clearInterval(iv); bc.postMessage({ t: '_bye', id: O.id }); bc.close(); }, online: false };
+  return { update: () => beat(), send: m => { bc.postMessage(m); setTimeout(() => onMsg(m), 0); }, close: () => { clearInterval(iv); bc.postMessage({ t: '_bye', id: O.id }); bc.close(); }, online: false };
 }
 async function olEnter(room, host) {
   O.name = ($('olName') && $('olName').value.trim()) || O.name || 'プレイヤー';
@@ -1355,14 +1355,17 @@ function olRenderLobby() {
   if (O.phase === 'off' || O.phase === 'connecting') {
     L.innerHTML = `<div class="lobby">${err}
       <label>名前<input id="olName" maxlength="12" value="${esc(O.name)}" placeholder="例：ゆーま" autocomplete="nickname"></label>
-      <div class="rowb"><button class="btn pri" id="olCreate" ${O.phase === 'connecting' ? 'disabled' : ''}>ルームを作る</button></div>
+      <div class="rowb"><label>制限時間（各手番）<select id="olT0"><option value="0">なし</option><option value="60">60秒</option><option value="90">90秒</option><option value="120">120秒</option></select></label><button class="btn pri" id="olCreate" ${O.phase === 'connecting' ? 'disabled' : ''}>ルームを作る</button></div>
       <div class="rowb"><label>ルーム番号<input id="olCode" inputmode="numeric" maxlength="4" placeholder="4桁"></label><button class="btn" id="olJoin" ${O.phase === 'connecting' ? 'disabled' : ''}>参加する</button></div>
       <p class="olnote">${O.phase === 'connecting' ? '接続中…' : SB_URL ? 'ルームを作ったら、友だちにルーム番号を伝えて同じ番号で参加してもらいます（2〜3人）。※ claude.ai 上のプレビューでは通信が制限されて動きません。GitHub Pages の公開URLで遊んでください。' : '※ 現在はテスト接続です：同じブラウザの別タブ同士でだけ対戦できます。'}</p></div>`;
+    if ($('olT0')) $('olT0').value = store.get('olT', 0);
     return;
   }
+  const hostMeta = O.peers.find(p => p.host); const tl = O.isHost ? +store.get('olT', 0) : hostMeta ? hostMeta.tlim || 0 : 0;
   const plist = O.peers.map(p => `<li><span>${esc(p.name)}${p.id === O.id ? '（あなた）' : ''}</span>${p.host ? '<span class="host">ホスト</span>' : ''}</li>`).join('');
   L.innerHTML = `<div class="lobby">${err}${hostGone}
     <div><div class="olnote">ルーム番号</div><div class="code">${esc(O.room)}</div></div>
+    <p class="olnote">制限時間：<b>${tl ? tl + '秒（各手番）' : 'なし'}</b></p>
     <ul class="plist">${plist}</ul>
     ${O.isHost ? `<div class="rowb"><label>制限時間（各手番）<select id="olT"><option value="0">なし</option><option value="60">60秒</option><option value="90">90秒</option><option value="120">120秒</option></select></label><button class="btn pri" id="olStart" ${O.peers.length < 2 ? 'disabled' : ''}>ゲーム開始（${Math.min(3, O.peers.length)}人）</button></div>
     <p class="olnote">ジョーカー${cfg.j}枚・継続条件は画面上の設定を使います。4人目以降は観戦になります。</p>` : '<p class="olnote">ホストが開始するのを待っています…</p>'}
@@ -1443,8 +1446,10 @@ function olRenderTot() {
   if (!T) { $('olTot').innerHTML = '<p class="empty">ハンドが終わると表示されます</p>'; return; }
   $('olTot').innerHTML = `<div class="calc" style="margin-bottom:6px">${T.hands}ハンド</div><div class="stats">${Object.keys(T.totals).map(id => `<div><span>${esc(T.names[id] || '?')}${id === O.id ? '（あなた）' : ''}</span><b class="num">${T.totals[id] > 0 ? '+' : ''}${T.totals[id]}</b></div>`).join('')}</div>`;
 }
+$('olLobby').addEventListener('change', e => { if (e.target.id === 'olT' && O.meta) { store.set('olT', +e.target.value); O.meta.tlim = +e.target.value; if (O.tp && O.tp.update) O.tp.update(); olRender(); } });
 $('olLobby').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'olCreate') store.set('olT', +$('olT0').value);
   if (b.id === 'olCreate') olEnter(String(1000 + Math.floor(Math.random() * 9000)), true);
   else if (b.id === 'olJoin') { const c = ($('olCode').value || '').trim(); if (!/^\d{4}$/.test(c)) { O.err = 'ルーム番号は4桁の数字です'; olRender(); return; } olEnter(c, false); }
   else if (b.id === 'olStart') { store.set('olT', +$('olT').value); hostStart(); }
