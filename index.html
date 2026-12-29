@@ -113,6 +113,11 @@ button.c:hover{transform:translateY(-3px)}
 .tab{white-space:nowrap}
 @media(max-width:600px){.tabs{gap:6px;flex-wrap:wrap}.tab{padding:0 10px;font-size:14px;flex:1 1 auto;min-height:40px}.tab .lg{display:none}}
 .tab[aria-selected=true]{background:var(--rail);color:#fff;border-color:var(--rail)}
+.subtabs{max-width:1240px;margin:10px auto 0;padding:0 max(4vw,16px);display:flex;gap:4px}
+.subtabs[hidden]{display:none}
+.stab{min-height:40px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;font-weight:700;color:var(--mut);font-size:15px}
+.stab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+@media(max-width:600px){.tabs{flex-wrap:nowrap}.tab{flex:1 1 0}}
 .wrap.ana .table:not(.picker),.wrap.ana #result,.wrap.ana #statsPan{display:none}
 .wrap:not(.ana) .picker{display:none}
 .picker{--cw:clamp(30px,4.6vw,52px)}
@@ -132,12 +137,19 @@ button.c:hover{transform:translateY(-3px)}
 .anaMsg{font-size:15px;color:#eaf3ee;margin:6px 0 0}
 </style>
 <nav class="tabs" role="tablist" aria-label="モード">
-  <button class="tab" role="tab" id="tabP" aria-selected="true">練習<span class="lg">モード</span></button>
-  <button class="tab" role="tab" id="tabT" aria-selected="false">60秒タイムアタック</button>
-  <button class="tab" role="tab" id="tabC" aria-selected="false">秒数<span class="lg">を</span>指定</button>
-  <button class="tab" role="tab" id="tabV" aria-selected="false">CPU対戦</button>
-  <button class="tab" role="tab" id="tabO" aria-selected="false">オンライン</button>
-  <button class="tab" role="tab" id="tabA" aria-selected="false">解析<span class="lg">モード</span></button>
+  <button class="tab" role="tab" id="gP" aria-selected="true">練習</button>
+  <button class="tab" role="tab" id="gV" aria-selected="false">対戦</button>
+  <button class="tab" role="tab" id="tabA" aria-selected="false">解析</button>
+  <button class="tab" role="tab" id="tabH" aria-selected="false">履歴</button>
+</nav>
+<nav class="subtabs" id="subP" aria-label="練習の種類">
+  <button class="stab" id="tabP" aria-selected="true">通常</button>
+  <button class="stab" id="tabC" aria-selected="false">タイムアタック</button>
+  <button id="tabT" hidden></button>
+</nav>
+<nav class="subtabs" id="subV" aria-label="対戦の種類" hidden>
+  <button class="stab" id="tabV" aria-selected="false">CPU</button>
+  <button class="stab" id="tabO" aria-selected="false">オンライン</button>
 </nav>
 <main class="wrap" id="wrap">
 <style>
@@ -229,6 +241,33 @@ button.c:hover{transform:translateY(-3px)}
     </div>
     <div id="olRes"></div>
   </div>
+</section>
+<style>
+.wrap:not(.hs) .hsbox{display:none}
+.wrap.hs .table:not(.hsbox),.wrap.hs #result,.wrap.hs #statsPan{display:none}
+.hsgrid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px}
+@media(max-width:700px){.hsgrid{grid-template-columns:minmax(0,1fr)}.hlist{max-height:240px}}
+.hlist{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow:auto;padding-right:4px}
+.hitem{text-align:left;background:#00000030;border:2px solid transparent;border-radius:10px;padding:8px 10px;color:#eaf3ee;min-height:44px}
+.hitem.on{border-color:var(--gold)}
+.hitem b{display:block;font-size:14px}.hitem span{font-size:12px;color:#bcd5c7}
+.hitem .pos{color:#7ee2a2}.hitem .neg{color:#ff9a8f}
+.hdet{background:#00000026;border-radius:12px;padding:12px;--cw:clamp(30px,4.2vw,44px)}
+.hdet h3{margin:0 0 4px;font-size:17px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.steps button{min-height:38px;padding:0 12px;border-radius:999px;border:1px solid #ffffff40;background:#ffffff14;color:#fff;font-weight:700}
+.steps button.on{background:var(--gold);color:#2b1d00;border-color:var(--gold)}
+.hrow{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.hrow em{font-style:normal;font-size:13px;color:#bcd5c7;width:64px;flex:none}
+.c.dim{opacity:.35}
+.hdet .mini{background:#00000030}
+.hsel{background:#173a2a;border:1px solid #2f5c45;border-radius:8px;padding:4px 8px;min-height:38px;font-size:16px;color:#fff}
+.hdet .vres{margin-top:10px}
+</style>
+<section class="table hsbox" aria-label="ハンド履歴">
+  <div class="bar"><span>ハンド履歴（最新300ハンドまで、この端末に保存）</span><label>表示 <select class="hsel" id="hsF"><option value="all">すべて</option><option value="prac">練習・タイムアタック</option><option value="vs">CPU対戦</option><option value="ol">オンライン</option></select></label></div>
+  <div class="hsgrid"><div class="hlist" id="hsList"></div><div class="hdet" id="hsDet"><p class="olnote">左の一覧からハンドを選んでください</p></div></div>
+  <div class="acts"><button class="btn" id="hsClear">履歴をすべて消す</button></div>
 </section>
 <section class="table picker" aria-label="手札入力">
   <div class="bar"><span>手札にするカードを選んでください（13〜17枚、ジョーカー可）</span><span>選択 <b class="num" id="selN">0</b> / 17</span></div>
@@ -597,6 +636,9 @@ const store = { get(k, d) { try { const v = localStorage.getItem('flt_' + k); re
   set(k, v) { try { localStorage.setItem('flt_' + k, JSON.stringify(v)); } catch (e) {} } };
 
 const PRI = 1000; // 継続を最優先するための内部ボーナス
+const clone = o => JSON.parse(JSON.stringify(o));
+const slimOpt = o => o && { top: o.top, mid: o.mid, bot: o.bot, discard: o.discard, roy: o.roy, stay: o.stay };
+function histAdd(r) { r.at = Date.now(); r.j = cfg.j; let h = store.get('hist', []); h.unshift(r); if (h.length > 300) h.length = 300; store.set('hist', h); }
 let cfg = store.get('cfg2', { n: 16, j: 2, top: true, mid: false, bot: true }); cfg.mid = false;
 let stats = store.get('stats', { n: 0, perfect: 0, loss: 0, foul: 0, time: 0, recent: [] });
 let st = null, sortMode = store.get('sort', 'rank'), timerId = null;
@@ -640,11 +682,11 @@ function deal() {
   if (worker) worker.postMessage([st.id, st.cards, r, b]);
   else setTimeout(() => { st.opt = solve(st.cards, r, b); st.optPure = b > 0 ? solve(st.cards, r, 0) : null; onSolved(); }, 30);
 }
-const PRESETS = [15, 30, 45, 90, 120, 180];
+const PRESETS = [30, 45, 60, 90, 120, 180];
 const timed = () => mode === 'ta' || mode === 'tc';
-const limit = () => mode === 'ta' ? 60 : (cfg.sec || 90);
+const limit = () => mode === 'ta' ? 60 : (cfg.sec || 60);
 function tick() {
-  if (!st || st.done) return;
+  if (!st || st.done || st.idle) return;
   const el = (performance.now() - st.t0) / 1000;
   if (timed()) {
     const left = Math.max(0, limit() - el);
@@ -787,6 +829,7 @@ function showResult() {
   html += miniBoard(opt.stay ? '理論値（継続優先）' : '理論値', opt, opt.roy + '点' + (opt.stay ? '＋継続' : ''));
   if (st.optPure && st.optPure.roy > opt.roy) html += miniBoard('参考：継続を捨ててロイヤリティ最大', st.optPure, st.optPure.roy + '点');
   $('resBody').innerHTML = html;
+  histAdd({ mode, cards: st.cards.slice(), board: clone(st.place), opt: slimOpt(opt), timeout: !!st.timeout, revealed: !!st.revealed, auto: !!st.auto, time: st.time || 0, limit: timed() ? limit() : 0, rule: rule() });
 }
 function renderStats() {
   const s = stats;
@@ -811,6 +854,7 @@ $('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank';
 $('resetStats').onclick = () => { stats = { n: 0, perfect: 0, loss: 0, foul: 0, miss: 0, time: 0, recent: [] }; store.set(statsKey(), stats); renderStats(); };
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,select') || mode === 'ana' || mode === 'ol') return;
+  if (mode === 'hist') { if (e.key === 'ArrowRight') hsStep(1); else if (e.key === 'ArrowLeft') hsStep(-1); return; }
   if (mode === 'vs') { if (e.key === 'Enter') { e.preventDefault(); if (!$('vsGo').disabled) vsGo(); else if (!$('vsNext').disabled) vsNewHand(); } else if (e.key === 'Backspace') { e.preventDefault(); vsUndo(); } return; }
   if (e.key === 'Enter') { e.preventDefault(); st.done || st.idle ? deal() : submit(); }
   else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
@@ -862,20 +906,22 @@ $('wrap').addEventListener('click', e => { const b = e.target.closest('.picker .
 $('anaClear').onclick = () => { ana.sel = []; anaChanged(); };
 $('anaCopy').onclick = () => { if (st && !st.idle) { ana.sel = st.cards.slice(); anaChanged(); } };
 $('anaRand').onclick = () => { const d = [...Array(54).keys()]; for (let i = d.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [d[i], d[k]] = [d[k], d[i]]; } ana.sel = d.slice(0, cfg.n); anaChanged(); };
-function statsKey() { return mode === 'ta' ? 'statsTA' : mode === 'tc' ? 'statsTC' + limit() : 'stats'; }
+function statsKey() { return mode === 'ta' || (mode === 'tc' && limit() === 60) ? 'statsTA' : mode === 'tc' ? 'statsTC' + limit() : 'stats'; }
 function setMode(m) {
+  setTimeout(syncGroups, 0);
   const prev = mode; mode = m; store.set('mode', m);
   $('wrap').classList.toggle('ana', m === 'ana');
   $('wrap').classList.toggle('ta', m === 'ta' || m === 'tc');
   $('wrap').classList.toggle('tc', m === 'tc');
   $('tabP').setAttribute('aria-selected', m === 'practice'); $('tabT').setAttribute('aria-selected', m === 'ta'); $('tabC').setAttribute('aria-selected', m === 'tc'); $('tabA').setAttribute('aria-selected', m === 'ana'); $('tabV').setAttribute('aria-selected', m === 'vs');
-  $('wrap').classList.toggle('vs', m === 'vs'); $('wrap').classList.toggle('ol', m === 'ol'); $('tabO').setAttribute('aria-selected', m === 'ol');
+  $('wrap').classList.toggle('vs', m === 'vs'); $('wrap').classList.toggle('hs', m === 'hist'); $('tabH').setAttribute('aria-selected', m === 'hist'); $('wrap').classList.toggle('ol', m === 'ol'); $('tabO').setAttribute('aria-selected', m === 'ol');
   $('clockLab').textContent = m === 'ta' || m === 'tc' ? '残り' : '経過';
   $('statsTitle').textContent = m === 'ta' ? '成績（60秒タイムアタック）' : m === 'tc' ? `成績（${limit()}秒）` : '成績';
   if (m === 'tc') renderSec();
   if (m === 'ana') { renderPicker(); return; }
   if (m === 'vs') { vsRender(); return; }
   if (m === 'ol') { olRender(); return; }
+  if (m === 'hist') { hsRender(); return; }
   stats = store.get(statsKey(), { n: 0, perfect: 0, loss: 0, foul: 0, time: 0, recent: [] }); renderStats();
   if (!st || st.mode !== m) idle(); else tick();
 }
@@ -923,7 +969,7 @@ function vsNewHand() {
   G.deck = d.slice(); G.draw = d.slice(); G.hid++;
   G.pl = [...Array(G.n)].map((_, i) => ({ name: i ? 'CPU' + i : 'あなた', cpu: i > 0, place: emptyP(), fl: G.nextFL[i] || 0, flCards: [], disc: [], hand: [] }));
   for (const p of G.pl) if (p.fl) p.flCards = vsDraw(p.fl);
-  G.street = 0; G.phase = 'play'; G.res = null; G.opt = null;
+  G.street = 0; G.phase = 'play'; G.res = null; G.opt = null; G.rec = { steps: [] };
   const hid = G.hid;
   for (const p of G.pl) if (p.cpu && p.fl) p.flPromise = wcall('solve', [p.flCards, rule(), PRI]).then(r => { if (G.hid === hid) { p.place = { top: r.top, mid: r.mid, bot: r.bot }; p.disc = r.discard; } });
   if (me().fl) { me().hand = me().flCards.slice(); vsResetNew(); }
@@ -989,6 +1035,7 @@ async function vsGo() {
   else if (G.street === 0) { T.t1Time = (T.t1Time || 0) + dt; T.t1Turns = (T.t1Turns || 0) + 1; }
   else { T.tsTime = (T.tsTime || 0) + dt; T.tsTurns = (T.tsTurns || 0) + 1; }
   store.set('vsTot' + G.n, T);
+  { const u = new Set([...G.newc.top, ...G.newc.mid, ...G.newc.bot]); G.rec.steps.push({ street: m.fl ? -1 : G.street, dealt: m.hand.slice(), add: clone(G.newc), disc: m.hand.filter(c => !u.has(c)), opp: null }); }
   for (const k of ['top', 'mid', 'bot']) m.place[k].push(...G.newc[k]);
   const used = new Set(G.order.length ? [...G.newc.top, ...G.newc.mid, ...G.newc.bot] : []);
   m.disc.push(...m.hand.filter(c => !used.has(c))); m.hand = []; G.newc = emptyP(); G.order = [];
@@ -998,6 +1045,7 @@ async function vsGo() {
     return vsFinish(hid);
   }
   if (!(await vsCpuStreet())) return;
+  { const st = G.rec.steps[G.rec.steps.length - 1]; if (st) st.opp = G.pl.map((p, i) => i === 0 || p.fl ? null : clone(p.place)); }
   G.street++;
   if (G.street >= 5) return vsFinish(hid);
   vsDealStreet(); G.think = false; G.turnStart = performance.now(); vsRender();
@@ -1057,6 +1105,7 @@ async function vsFinish(hid) {
   }
   store.set('vsTot' + G.n, G.tot);
   G.res = { R, pts }; G.phase = 'done'; G.think = false;
+  histAdd({ mode: 'vs', names: G.pl.map(p => p.name), fl: G.pl.map(p => p.fl), steps: G.rec.steps, final: G.pl.map(p => clone(p.place)), pts: pts.slice(), nextFL: G.nextFL.slice(), flCards: me().fl ? me().flCards.slice() : null, opt: G.opt ? slimOpt(G.opt) : null, my: 0, rule: rule() });
   vsRender(); vsRenderRes();
 }
 function oppHTML(p, i) {
@@ -1294,10 +1343,11 @@ function olOnMsg(m) {
   if (m.t === 'start') {
     O.hand = { hn: m.hn, seats: m.seats, fl: m.fl, rule: m.rule, tlim: m.tlim, boards: {}, street: 0, my: null, res: null, prog: { done: [], fldone: [] } };
     if (m.seats.some(x => x.id === O.id)) O.hand.my = { place: emptyP(), disc: [], hand: [], fl: m.fl[O.id] || 0, flCards: [] };
-    O.hand.newc = emptyP(); O.hand.order = []; O.hand.active = 'bot';
+    O.hand.newc = emptyP(); O.hand.order = []; O.hand.active = 'bot'; O.hand.rec = { steps: [] };
     O.phase = 'play'; olRender();
   } else if (!hd || m.hn !== hd.hn) return;
   else if (m.t === 'deal') {
+    olSnapOpp(hd, m.boards);
     hd.street = m.street; Object.assign(hd.boards, m.boards); hd.prog = { done: [], fldone: hd.prog.fldone || [] };
     const seated = hd.seats.some(s => s.id === O.id);
     if (seated) {
@@ -1308,12 +1358,15 @@ function olOnMsg(m) {
     olRender();
   } else if (m.t === 'prog') { hd.prog = m; olRender(); }
   else if (m.t === 'result') {
+    olSnapOpp(hd, m.boards);
     hd.res = m; hd.boards = m.boards; O.tot = { totals: m.totals, names: Object.assign((O.tot && O.tot.names) || {}, m.names), hands: ((O.tot && O.tot.hands) || 0) + 1 };
     O.phase = 'done'; hd.opt = null;
-    if (hd.my && hd.my.fl) wcall('solve', [hd.my.flCards, hd.rule, PRI]).then(r => { if (O.hand === hd) { hd.opt = r; olRender(); } });
+    const save = opt => { if (!hd.my) return; histAdd({ mode: 'ol', names: hd.seats.map(x => x.name), fl: hd.seats.map(x => hd.fl[x.id] || 0), steps: hd.rec.steps, final: hd.seats.map(x => m.boards[x.id]), pts: hd.seats.map(x => m.pts[x.id]), nextFL: hd.seats.map(x => m.nextFL[x.id] || 0), flCards: hd.my.fl ? hd.my.flCards.slice() : null, opt: opt ? slimOpt(opt) : null, my: hd.seats.findIndex(x => x.id === O.id), rule: hd.rule }); };
+    if (hd.my && hd.my.fl) wcall('solve', [hd.my.flCards, hd.rule, PRI]).then(r => { save(r); if (O.hand === hd) { hd.opt = r; olRender(); } }); else save(null);
     olRender();
   } else if (m.t === 'abort') { O.phase = 'lobby'; O.hand = null; O.err = 'ホストがハンドを中止しました'; olRender(); }
 }
+function olSnapOpp(hd, boards) { const st = hd.rec && hd.rec.steps[hd.rec.steps.length - 1]; if (st && !st.opp) st.opp = hd.seats.map(x => x.id === O.id || hd.fl[x.id] ? null : clone(boards[x.id] || emptyP())); }
 function olResetNew() { const h = O.hand; h.newc = emptyP(); h.order = []; h.active = 'bot'; h.waiting = false; olAdvance(); }
 function olFull(k) { const h = O.hand, n = h.my.place[k].length + h.newc[k].length; return n >= (k === 'top' ? 3 : 5); }
 function olAdvance() { const h = O.hand; if (!olFull(h.active)) return; for (const k of ['bot', 'mid', 'top']) if (!olFull(k)) { h.active = k; return; } }
@@ -1328,6 +1381,7 @@ function olGo() {
   const h = O.hand; if (!olCanAct() || h.order.length !== olLimit()) return;
   const my = h.my; const used = new Set([...h.newc.top, ...h.newc.mid, ...h.newc.bot]);
   const disc = my.hand.filter(c => !used.has(c));
+  h.rec.steps.push({ street: my.fl ? -1 : h.street, dealt: my.hand.slice(), add: clone(h.newc), disc: disc.slice(), opp: null });
   for (const k of ['top', 'mid', 'bot']) my.place[k].push(...h.newc[k]);
   my.disc.push(...disc);
   if (my.fl) send({ t: 'flmove', hn: h.hn, id: O.id, place: my.place, discard: disc });
@@ -1466,7 +1520,97 @@ $('olNext').onclick = () => { if (O.isHost && O.phase === 'done') hostStart(); }
 $('olAbort').onclick = hostAbort; $('olLeave').onclick = olLeave;
 window.addEventListener('beforeunload', () => { if (O.tp) O.tp.close(); });
 
-bindCfg(); setMode(store.get('mode', 'practice'));
+// ---- 履歴 ----
+$('tabH').onclick = () => setMode('hist');
+const HS = { sel: 0, step: 0 };
+const MODE_JA = { practice: '練習', ta: '60秒TA', tc: '秒数指定', vs: 'CPU対戦', ol: 'オンライン' };
+function fullBoard(b, rl, disc) { const sc = scoreArrangement(b.top, b.mid, b.bot, rl || rule(), PRI); return { top: b.top, mid: b.mid, bot: b.bot, rows: sc.rows, ry: sc.ry || { top: 0, mid: 0, bot: 0 }, foul: sc.foul, roy: sc.roy, stay: sc.stay, discard: disc || [] }; }
+const isFull = b => b && b.top.length === 3 && b.mid.length === 5 && b.bot.length === 5;
+function hsList() { const f = $('hsF').value, h = store.get('hist', []); return h.map((r, i) => ({ r, i })).filter(({ r }) => f === 'all' || (f === 'prac' ? ['practice', 'ta', 'tc'].includes(r.mode) : r.mode === f)); }
+function hsSummary(r) {
+  if (r.mode === 'vs' || r.mode === 'ol') { const p = r.pts[r.my]; return `<span class="${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}点</span>${r.fl[r.my] ? `・FL${r.fl[r.my]}枚` : ''}${r.nextFL[r.my] ? '・→FL' : ''}`; }
+  if (r.revealed) return '答えを見た';
+  if (r.timeout) return '<span class="neg">バースト（時間切れ）</span>';
+  const me = isFull(r.board) ? fullBoard(r.board, r.rule) : null;
+  if (!me || me.foul) return '<span class="neg">バースト</span>';
+  const loss = r.opt.roy - me.roy, miss = r.opt.stay && !me.stay;
+  return !miss && loss <= 0 ? '<span class="pos">理論値達成</span>' : `<span class="neg">${miss ? '継続逃し' : '−' + loss + '点'}</span>`;
+}
+function hsRender() {
+  const L = hsList();
+  if (!L.length) { $('hsList').innerHTML = '<p class="olnote">まだ履歴がありません。採点・ショーダウンまで進んだハンドが自動で保存されます。</p>'; $('hsDet').innerHTML = ''; return; }
+  if (!L.some(x => x.i === HS.sel)) { HS.sel = L[0].i; HS.step = 0; }
+  $('hsList').innerHTML = L.map(({ r, i }) => { const d = new Date(r.at); return `<button class="hitem${i === HS.sel ? ' on' : ''}" data-i="${i}"><b>${MODE_JA[r.mode] || r.mode}${r.cards ? `・${r.cards.length}枚` : r.names ? `・${r.names.length}人` : ''}</b><span>${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}　${hsSummary(r)}</span></button>`; }).join('');
+  hsDetail(store.get('hist', [])[HS.sel]);
+}
+function cardsRow(label, cs, dimSet) { return `<div class="hrow"><em>${label}</em>${cs.length ? cs.map(c => cardHTML(c, { cls: dimSet && dimSet.has(c) ? ' dim' : '' })).join('') : '<span class="olnote">—</span>'}</div>`; }
+function oppBox(name, b, tag, hidden) {
+  const head = `<h3><span>${esc(name)} ${tag ? `<span class="tag">${tag}</span>` : ''}</span></h3>`;
+  if (hidden) return `<div class="opp">${head}<div class="hid">ファンタジー中</div></div>`;
+  if (!b) b = emptyP();
+  return `<div class="opp">${head}${[['top', '上', 3], ['mid', '中', 5], ['bot', '下', 5]].map(([k, nm, n]) => `<div class="orow"><em>${nm}</em>${b[k].map(c => cardHTML(c)).join('')}${'<span class="sl"></span>'.repeat(n - b[k].length)}</div>`).join('')}</div>`;
+}
+function hsDetail(r) {
+  if (!r) { $('hsDet').innerHTML = ''; return; }
+  const d = new Date(r.at), when = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  let h = '';
+  if (r.cards) {
+    h += `<h3>${MODE_JA[r.mode]}・${r.cards.length}枚${r.j ? `・ジョーカー${r.j}枚` : ''}</h3><p class="olnote">${when}${r.limit ? `・制限${r.limit}秒` : ''}${r.time && !r.revealed ? `・思考${r.time.toFixed(1)}秒` : ''}</p>`;
+    h += cardsRow('配られた', r.cards.slice().sort((a, b) => b - a));
+    const opt = fullBoard(r.opt, r.rule, r.opt.discard);
+    if (r.revealed) h += '<p class="olnote" style="margin:10px 0 0">このハンドは「答えを見る」を使いました。</p>';
+    else if (isFull(r.board)) { const ps = new Set([...r.board.top, ...r.board.mid, ...r.board.bot]); const me = fullBoard(r.board, r.rule, r.cards.filter(c => !ps.has(c))); h += miniBoard('あなたの配置' + (r.auto ? '（時間切れ自動採点）' : ''), me, me.foul ? 'バースト' : me.roy + '点' + (me.stay ? '＋継続' : '')); }
+    else h += `<p class="olnote" style="margin:10px 0 0">${r.timeout ? '時間切れでバースト（' + (r.board.top.length + r.board.mid.length + r.board.bot.length) + '枚配置）' : ''}</p>`;
+    h += miniBoard(opt.stay ? '理論値（継続優先）' : '理論値', opt, opt.roy + '点' + (opt.stay ? '＋継続' : ''));
+    h += `<div class="acts"><button class="btn" id="hsAna">解析モードで開く</button></div>`;
+    $('hsDet').innerHTML = h; return;
+  }
+  // table hands
+  const my = r.my, myFL = r.fl[my];
+  const labels = r.steps.map(s => s.street < 0 ? 'ファンタジー' : ['1st', '2nd', '3rd', '4th', '5th'][s.street]).concat('ショーダウン');
+  HS.step = Math.max(0, Math.min(HS.step, labels.length - 1));
+  h += `<h3>${MODE_JA[r.mode]}・${r.names.length}人${r.j ? `・ジョーカー${r.j}枚` : ''}</h3><p class="olnote">${when}</p>`;
+  h += `<div class="steps">${labels.map((l, i) => `<button data-s="${i}" class="${i === HS.step ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (HS.step < r.steps.length) {
+    const st = r.steps[HS.step];
+    const placed = new Set([...st.add.top, ...st.add.mid, ...st.add.bot]);
+    const cum = emptyP(); for (let i = 0; i <= HS.step; i++) for (const k of ['top', 'mid', 'bot']) cum[k].push(...r.steps[i].add[k]);
+    h += cardsRow('配られた', st.dealt.slice().sort((a, b) => b - a), new Set(st.disc));
+    if (st.disc.length) h += cardsRow('捨て札', st.disc);
+    h += `<div class="hrow"><em>あなた</em><span class="olnote">金枠＝このストリートで置いたカード</span></div>`;
+    h += `<div class="opp" style="--cw:clamp(30px,4.2vw,44px)">${[['top', '上', 3], ['mid', '中', 5], ['bot', '下', 5]].map(([k, nm, n]) => `<div class="orow"><em>${nm}</em>${cum[k].map(c => cardHTML(c, { cls: placed.has(c) ? ' newc' : '' })).join('')}${'<span class="sl"></span>'.repeat(n - cum[k].length)}</div>`).join('')}</div>`;
+    const opp = r.names.map((nm, i) => i === my ? '' : oppBox(nm, st.opp ? st.opp[i] : null, r.fl[i] ? `FL${r.fl[i]}枚` : '', r.fl[i] > 0)).join('');
+    h += `<p class="olnote" style="margin:12px 0 6px">このストリート終了時点の相手</p><div class="opps">${opp}</div>`;
+  } else {
+    h += `<div class="opps">${r.names.map((nm, i) => oppBox(nm + (i === my ? '（あなた）' : '') + `　${r.pts[i] > 0 ? '+' : ''}${r.pts[i]}`, r.final[i], r.fl[i] ? `FL${r.fl[i]}枚` : '', false)).join('')}</div>`;
+    h += `<div class="vres"><div class="scroll"><table><thead><tr><th>プレイヤー</th><th>役（上 / 中 / 下）</th><th>ロイヤリティ</th><th>得点</th><th>次</th></tr></thead><tbody>${r.names.map((nm, i) => { const b = r.final[i], x = scoreArrangement(b.top, b.mid, b.bot, r.rule, PRI); return `<tr><td>${esc(nm)}${i === my ? '（あなた）' : ''}</td><td>${x.foul ? '<span class="neg">バースト</span>' : `${handName(x.rows.top.v)} / ${handName(x.rows.mid.v)} / ${handName(x.rows.bot.v)}`}</td><td class="num">${x.foul ? 0 : x.roy}</td><td class="num ${r.pts[i] > 0 ? 'pos' : r.pts[i] < 0 ? 'neg' : ''}">${r.pts[i] > 0 ? '+' : ''}${r.pts[i]}</td><td>${r.nextFL[i] ? 'FL' + r.nextFL[i] + '枚' : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
+    if (myFL && r.opt) { const opt = fullBoard(r.opt, r.rule, r.opt.discard); h += miniBoard(opt.stay ? 'あなたのファンタジーの理論値（継続優先）' : 'あなたのファンタジーの理論値', opt, opt.roy + '点' + (opt.stay ? '＋継続' : '')); }
+    h += '</div>';
+  }
+  h += `<div class="acts"><button class="btn" id="hsPrev">◀ 前</button><button class="btn" id="hsNextS">次 ▶</button>${myFL && r.flCards ? '<button class="btn" id="hsAna">ファンタジーを解析モードで開く</button>' : ''}</div>`;
+  $('hsDet').innerHTML = h;
+}
+function hsStep(d) { HS.step += d; hsDetail(store.get('hist', [])[HS.sel]); }
+$('hsList').addEventListener('click', e => { const b = e.target.closest('.hitem'); if (!b) return; HS.sel = +b.dataset.i; HS.step = 0; hsRender(); });
+$('hsDet').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.s != null) { HS.step = +b.dataset.s; hsDetail(store.get('hist', [])[HS.sel]); }
+  else if (b.id === 'hsPrev') hsStep(-1); else if (b.id === 'hsNextS') hsStep(1);
+  else if (b.id === 'hsAna') { const r = store.get('hist', [])[HS.sel]; ana.sel = (r.cards || r.flCards).slice(0, 17); setMode('ana'); anaChanged(); }
+});
+$('hsF').onchange = () => { HS.step = 0; hsRender(); };
+$('hsClear').onclick = () => { store.set('hist', []); HS.sel = 0; hsRender(); };
+
+function syncGroups() {
+  const pr = ['practice', 'ta', 'tc'].includes(mode), vsg = mode === 'vs' || mode === 'ol';
+  $('gP').setAttribute('aria-selected', pr); $('gV').setAttribute('aria-selected', vsg);
+  $('subP').hidden = !pr; $('subV').hidden = !vsg;
+  if (pr) store.set('lastP', mode); if (vsg) store.set('lastV', mode);
+}
+$('gP').onclick = () => setMode(store.get('lastP', 'practice') === 'ta' ? 'tc' : store.get('lastP', 'practice'));
+$('gV').onclick = () => setMode(store.get('lastV', 'vs'));
+let m0 = store.get('mode', 'practice'); if (m0 === 'ta') { m0 = 'tc'; cfg.sec = 60; store.set('cfg2', cfg); }
+bindCfg(); setMode(m0);
 }
 </script>
 </body>
