@@ -136,6 +136,7 @@ button.c:hover{transform:translateY(-3px)}
   <button class="tab" role="tab" id="tabT" aria-selected="false">60秒タイムアタック</button>
   <button class="tab" role="tab" id="tabC" aria-selected="false">秒数<span class="lg">を</span>指定</button>
   <button class="tab" role="tab" id="tabV" aria-selected="false">CPU対戦</button>
+  <button class="tab" role="tab" id="tabO" aria-selected="false">オンライン</button>
   <button class="tab" role="tab" id="tabA" aria-selected="false">解析<span class="lg">モード</span></button>
 </nav>
 <main class="wrap" id="wrap">
@@ -188,6 +189,46 @@ button.c:hover{transform:translateY(-3px)}
   </div>
   <div class="kbd">1st：5枚すべて配置 ／ 2nd〜5th：3枚中2枚を配置（残り1枚は自動で捨て札）。Enter：確定　Backspace：1枚戻す</div>
   <div id="vsRes"></div>
+</section>
+<style>
+.wrap:not(.ol) .olbox,.wrap:not(.ol) #olPan{display:none}
+.wrap.ol .table:not(.olbox),.wrap.ol #result,.wrap.ol #statsPan{display:none}
+.lobby{display:grid;gap:14px;max-width:560px}
+.lobby label{display:grid;gap:4px;font-size:14px;color:#cfe3d7}
+.lobby input,.lobby select{min-height:44px;border-radius:10px;border:1px solid #2f5c45;background:#173a2a;color:#fff;font-size:18px;padding:0 12px}
+.lobby .rowb{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.lobby .rowb>*{flex:1 1 160px}
+.code{font-family:"Barlow Condensed",sans-serif;font-size:56px;font-weight:700;letter-spacing:.12em;color:var(--gold);line-height:1}
+.plist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.plist li{background:#00000030;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between}
+.plist .host{color:var(--gold);font-size:13px}
+.olnote{font-size:13px;color:#bcd5c7;margin:0}
+.olerr{background:#d23a2e;color:#fff;border-radius:10px;padding:10px 12px;font-weight:700}
+.wait{font-size:13px;color:#cfe3d7}
+</style>
+<section class="table olbox" aria-label="オンライン対戦">
+  <div class="bar"><span id="olStatus">オンライン対戦</span><span id="olTotal" class="total" hidden></span><span id="olClock" class="total" hidden></span></div>
+  <div id="olLobby"></div>
+  <div id="olGame" hidden>
+    <div class="opps" id="olOpps"></div>
+    <div id="olBoard"></div>
+    <div class="foul" id="olFoul">このままだとバーストです（中段 ≤ 下段、上段 ≤ 中段 になっていません）</div>
+    <div class="hand">
+      <div class="h"><span id="olHandLab">手札</span><span class="wait" id="olWait"></span></div>
+      <div class="cards" id="olHand"></div>
+      <div class="vsdisc" id="olDisc"></div>
+    </div>
+    <div class="acts">
+      <button class="btn pri" id="olGo" disabled>確定</button>
+      <button class="btn" id="olUndo">1枚戻す</button>
+      <button class="btn" id="olClear">全部戻す</button>
+      <button class="btn" id="olSwap">中段⇄下段</button>
+      <button class="btn" id="olNext" hidden>次のハンド</button>
+      <button class="btn" id="olAbort" hidden>このハンドを中止</button>
+      <button class="btn" id="olLeave">退出</button>
+    </div>
+    <div id="olRes"></div>
+  </div>
 </section>
 <section class="table picker" aria-label="手札入力">
   <div class="bar"><span>手札にするカードを選んでください（13〜17枚、ジョーカー可）</span><span>選択 <b class="num" id="selN">0</b> / 17</span></div>
@@ -251,6 +292,10 @@ button.c:hover{transform:translateY(-3px)}
     <h2>結果</h2>
     <p class="empty" id="resEmpty">13枚を配置して「確定して採点」を押すと、あなたの点数と理論値を比べます。<span class="calc" id="calcState"></span></p>
     <div id="resBody"></div>
+  </section>
+  <section class="pan" id="olPan">
+    <h2>ルーム成績</h2>
+    <div id="olTot"><p class="empty">ハンドが終わると表示されます</p></div>
   </section>
   <section class="pan" id="vsPan">
     <h2>対戦成績</h2>
@@ -765,7 +810,7 @@ $('clear').onclick = () => { if (st.done) return; st.place = { top: [], mid: [],
 $('sortBtn').onclick = () => { sortMode = sortMode === 'rank' ? 'suit' : 'rank'; store.set('sort', sortMode); render(); };
 $('resetStats').onclick = () => { stats = { n: 0, perfect: 0, loss: 0, foul: 0, miss: 0, time: 0, recent: [] }; store.set(statsKey(), stats); renderStats(); };
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,select') || mode === 'ana') return;
+  if (e.target.closest('input,select') || mode === 'ana' || mode === 'ol') return;
   if (mode === 'vs') { if (e.key === 'Enter') { e.preventDefault(); if (!$('vsGo').disabled) vsGo(); else if (!$('vsNext').disabled) vsNewHand(); } else if (e.key === 'Backspace') { e.preventDefault(); vsUndo(); } return; }
   if (e.key === 'Enter') { e.preventDefault(); st.done || st.idle ? deal() : submit(); }
   else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
@@ -824,12 +869,13 @@ function setMode(m) {
   $('wrap').classList.toggle('ta', m === 'ta' || m === 'tc');
   $('wrap').classList.toggle('tc', m === 'tc');
   $('tabP').setAttribute('aria-selected', m === 'practice'); $('tabT').setAttribute('aria-selected', m === 'ta'); $('tabC').setAttribute('aria-selected', m === 'tc'); $('tabA').setAttribute('aria-selected', m === 'ana'); $('tabV').setAttribute('aria-selected', m === 'vs');
-  $('wrap').classList.toggle('vs', m === 'vs');
+  $('wrap').classList.toggle('vs', m === 'vs'); $('wrap').classList.toggle('ol', m === 'ol'); $('tabO').setAttribute('aria-selected', m === 'ol');
   $('clockLab').textContent = m === 'ta' || m === 'tc' ? '残り' : '経過';
   $('statsTitle').textContent = m === 'ta' ? '成績（60秒タイムアタック）' : m === 'tc' ? `成績（${limit()}秒）` : '成績';
   if (m === 'tc') renderSec();
   if (m === 'ana') { renderPicker(); return; }
   if (m === 'vs') { vsRender(); return; }
+  if (m === 'ol') { olRender(); return; }
   stats = store.get(statsKey(), { n: 0, perfect: 0, loss: 0, foul: 0, time: 0, recent: [] }); renderStats();
   if (!st || st.mode !== m) idle(); else tick();
 }
@@ -1122,6 +1168,298 @@ $('vsT').value = G.tlim;
 $('vsT').onchange = () => { G.tlim = +$('vsT').value; store.set('vsT', G.tlim); G.turnStart = performance.now(); vsRender(); };
 $('vsN').onchange = () => { G.n = +$('vsN').value; store.set('vsN', G.n); G.tot = store.get('vsTot' + G.n, { hands: 0, pts: [0, 0, 0] }); G.phase = 'idle'; G.hid++; G.think = false; G.nextFL = [0, 0, 0]; $('vsRes').innerHTML = ''; vsRender(); };
 $('vsReset').onclick = () => { G.tot = { hands: 0, pts: [0, 0, 0] }; store.set('vsTot' + G.n, G.tot); renderVsTot(); };
+
+// ---- オンライン対戦 ----
+const SB_URL = 'https://xylozgjydjkexecacfas.supabase.co', SB_KEY = 'sb_publishable_C7kLuYm2c7s6mn6iNsWNYQ_SwYfMHih';
+const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';
+$('tabO').onclick = () => setMode('ol');
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const O = { id: Math.random().toString(36).slice(2, 10), name: store.get('olName', ''), phase: 'off', peers: [], err: '' };
+let H = null; // host-only authoritative state
+function loadSB() {
+  return new Promise((res, rej) => {
+    if (window.supabase) return res(window.supabase);
+    const sc = document.createElement('script'); sc.src = SB_LIB;
+    sc.onload = () => res(window.supabase); sc.onerror = () => rej(new Error('通信ライブラリを読み込めませんでした'));
+    document.head.appendChild(sc);
+  });
+}
+async function makeTransport(room, onMsg, onPeers) {
+  const meta = { id: O.id, name: O.name, host: O.isHost, t: Date.now() };
+  if (SB_URL && SB_KEY) {
+    const sb = await loadSB();
+    const client = sb.createClient(SB_URL, SB_KEY);
+    const ch = client.channel('ofc-' + room, { config: { broadcast: { self: true }, presence: { key: O.id } } });
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
+    ch.on('presence', { event: 'sync' }, () => {
+      const st = ch.presenceState(); const list = [];
+      for (const k in st) if (st[k][0]) list.push(st[k][0]);
+      onPeers(list);
+    });
+    await new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error('サーバーに接続できませんでした')), 10000);
+      ch.subscribe(async status => {
+        if (status === 'SUBSCRIBED') { clearTimeout(to); await ch.track(meta); res(); }
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(to); rej(new Error('サーバーに接続できませんでした（' + status + '）')); }
+      });
+    });
+    return { send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), close: () => { try { ch.unsubscribe(); client.removeChannel(ch); } catch (e) {} }, online: true };
+  }
+  // test transport: tabs of the same browser
+  const bc = new BroadcastChannel('ofc-' + room); const seen = new Map();
+  const beat = () => { bc.postMessage({ t: '_hi', meta }); seen.set(O.id, { meta, at: Date.now() }); report(); };
+  const report = () => { const now = Date.now(); const list = []; for (const [k, v] of seen) if (now - v.at < 6000) list.push(v.meta); list.sort((a, b) => a.t - b.t); onPeers(list); };
+  bc.onmessage = e => { const m = e.data; if (m.t === '_hi') { seen.set(m.meta.id, { meta: m.meta, at: Date.now() }); report(); } else if (m.t === '_bye') { seen.delete(m.id); report(); } else onMsg(m); };
+  beat(); const iv = setInterval(beat, 2000);
+  return { send: m => { bc.postMessage(m); setTimeout(() => onMsg(m), 0); }, close: () => { clearInterval(iv); bc.postMessage({ t: '_bye', id: O.id }); bc.close(); }, online: false };
+}
+async function olEnter(room, host) {
+  O.name = ($('olName') && $('olName').value.trim()) || O.name || 'プレイヤー';
+  O.name = O.name.slice(0, 12); store.set('olName', O.name);
+  O.room = room; O.isHost = host; O.err = ''; O.phase = 'connecting'; olRender();
+  try {
+    O.tp = await makeTransport(room, olOnMsg, list => { O.peers = list; olPeersChanged(); });
+    O.phase = 'lobby'; O.tot = null; O.res = null;
+    if (host) H = { totals: {}, nextFL: {}, handNo: 0 };
+    olRender();
+  } catch (e) { O.phase = 'off'; O.err = e.message; olRender(); }
+}
+function olLeave() { if (O.tp) O.tp.close(); O.tp = null; H = null; O.phase = 'off'; O.peers = []; O.hand = null; olRender(); }
+function olPeersChanged() {
+  if (!O.isHost && O.phase !== 'off' && O.peers.length && !O.peers.some(p => p.host)) O.hostGone = true; else O.hostGone = false;
+  olRender();
+}
+const send = m => O.tp && O.tp.send(m);
+// ===== host side =====
+function hostStart() {
+  if (!H) return;
+  const seats = O.peers.slice(0, 3).map(p => ({ id: p.id, name: p.name }));
+  if (seats.length < 2) return;
+  H.handNo++; H.seats = seats; H.rule = rule(); H.tlim = +($('olT') ? $('olT').value : 0) || 0;
+  const d = [...Array(52).keys()]; for (let i = 0; i < cfg.j; i++) d.push(52 + i);
+  for (let i = d.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [d[i], d[k]] = [d[k], d[i]]; }
+  H.draw = d; H.street = 0; H.boards = {}; H.disc = {}; H.moves = {}; H.flb = {}; H.fl = {};
+  for (const s of seats) { H.boards[s.id] = emptyP(); H.disc[s.id] = []; H.fl[s.id] = H.nextFL[s.id] || 0; if (!(s.id in H.totals)) H.totals[s.id] = 0; }
+  const flCards = {};
+  for (const s of seats) if (H.fl[s.id]) flCards[s.id] = H.draw.splice(0, H.fl[s.id]);
+  send({ t: 'start', hn: H.handNo, seats, fl: H.fl, rule: H.rule, tlim: H.tlim, j: cfg.j });
+  hostDeal(flCards);
+}
+function hostPub() { const b = {}; for (const s of H.seats) if (!H.fl[s.id]) b[s.id] = H.boards[s.id]; return b; }
+function hostDeal(flCards) {
+  const reg = H.seats.filter(s => !H.fl[s.id]);
+  if (!reg.length) H.street = 5;
+  const hands = {};
+  if (H.street < 5) for (const s of reg) hands[s.id] = H.draw.splice(0, H.street ? 3 : 5);
+  H.moves[H.street] = {};
+  send({ t: 'deal', hn: H.handNo, street: H.street, hands, flCards: flCards || {}, boards: hostPub() });
+  hostCheck();
+}
+function hostOnMove(m) {
+  if (!H || m.hn !== H.handNo) return;
+  if (m.t === 'flmove') { if (!H.fl[m.id] || H.flb[m.id]) return; H.flb[m.id] = m; H.boards[m.id] = m.place; H.disc[m.id] = m.discard; }
+  else {
+    if (m.street !== H.street || H.fl[m.id] || !H.moves[H.street] || H.moves[H.street][m.id]) return;
+    H.moves[H.street][m.id] = m;
+    for (const k of ['top', 'mid', 'bot']) H.boards[m.id][k].push(...m.add[k]);
+    if (m.discard != null) H.disc[m.id].push(m.discard);
+  }
+  send({ t: 'prog', hn: H.handNo, street: H.street, done: Object.keys(H.moves[H.street] || {}), fldone: Object.keys(H.flb) });
+  hostCheck();
+}
+function hostCheck() {
+  const reg = H.seats.filter(s => !H.fl[s.id]);
+  if (H.street < 5 && reg.every(s => H.moves[H.street][s.id])) { H.street++; if (H.street < 5) return hostDeal(); }
+  if (H.street >= 5 && H.seats.every(s => !H.fl[s.id] || H.flb[s.id])) hostFinish();
+}
+function hostFinish() {
+  if (H.finished === H.handNo) return; H.finished = H.handNo;
+  const R = H.seats.map(s => { const b = H.boards[s.id]; return scoreArrangement(b.top, b.mid, b.bot, H.rule, PRI); });
+  const pts = {}; H.seats.forEach(s => pts[s.id] = 0);
+  for (let i = 0; i < H.seats.length; i++) for (let j = i + 1; j < H.seats.length; j++) {
+    const a = R[i], b = R[j]; let v = 0;
+    if (a.foul && b.foul) v = 0; else if (a.foul) v = -(6 + b.roy); else if (b.foul) v = 6 + a.roy;
+    else { let w = 0; for (const k of ['top', 'mid', 'bot']) w += Math.sign(a.rows[k].v - b.rows[k].v); v = (Math.abs(w) === 3 ? w * 2 : w) + a.roy - b.roy; }
+    pts[H.seats[i].id] += v; pts[H.seats[j].id] -= v;
+  }
+  H.seats.forEach((s, i) => { H.nextFL[s.id] = R[i].foul ? 0 : H.fl[s.id] ? (R[i].stay ? H.fl[s.id] : 0) : flEntryCards(R[i].rows.top.v); H.totals[s.id] += pts[s.id]; });
+  const names = {}; H.seats.forEach(s => names[s.id] = s.name);
+  send({ t: 'result', hn: H.handNo, boards: H.boards, pts, nextFL: H.nextFL, totals: H.totals, names });
+}
+function hostAbort() { if (!H) return; H.finished = H.handNo; send({ t: 'abort', hn: H.handNo }); }
+// ===== every client =====
+function olOnMsg(m) {
+  if (O.isHost && (m.t === 'move' || m.t === 'flmove')) hostOnMove(m);
+  const hd = O.hand;
+  if (m.t === 'start') {
+    O.hand = { hn: m.hn, seats: m.seats, fl: m.fl, rule: m.rule, tlim: m.tlim, boards: {}, street: 0, my: null, res: null, prog: { done: [], fldone: [] } };
+    if (m.seats.some(x => x.id === O.id)) O.hand.my = { place: emptyP(), disc: [], hand: [], fl: m.fl[O.id] || 0, flCards: [] };
+    O.hand.newc = emptyP(); O.hand.order = []; O.hand.active = 'bot';
+    O.phase = 'play'; olRender();
+  } else if (!hd || m.hn !== hd.hn) return;
+  else if (m.t === 'deal') {
+    hd.street = m.street; Object.assign(hd.boards, m.boards); hd.prog = { done: [], fldone: hd.prog.fldone || [] };
+    const seated = hd.seats.some(s => s.id === O.id);
+    if (seated) {
+      if (!hd.my) hd.my = { place: emptyP(), disc: [], hand: [], fl: hd.fl[O.id] || 0, flCards: [] };
+      if (m.flCards[O.id]) { hd.my.flCards = m.flCards[O.id]; hd.my.hand = m.flCards[O.id].slice(); olResetNew(); hd.turnStart = performance.now(); }
+      else if (m.hands[O.id]) { hd.my.place = JSON.parse(JSON.stringify(m.boards[O.id] || hd.my.place)); hd.my.hand = m.hands[O.id]; hd.waiting = false; olResetNew(); hd.turnStart = performance.now(); }
+    }
+    olRender();
+  } else if (m.t === 'prog') { hd.prog = m; olRender(); }
+  else if (m.t === 'result') {
+    hd.res = m; hd.boards = m.boards; O.tot = { totals: m.totals, names: Object.assign((O.tot && O.tot.names) || {}, m.names), hands: ((O.tot && O.tot.hands) || 0) + 1 };
+    O.phase = 'done'; hd.opt = null;
+    if (hd.my && hd.my.fl) wcall('solve', [hd.my.flCards, hd.rule, PRI]).then(r => { if (O.hand === hd) { hd.opt = r; olRender(); } });
+    olRender();
+  } else if (m.t === 'abort') { O.phase = 'lobby'; O.hand = null; O.err = 'ホストがハンドを中止しました'; olRender(); }
+}
+function olResetNew() { const h = O.hand; h.newc = emptyP(); h.order = []; h.active = 'bot'; h.waiting = false; olAdvance(); }
+function olFull(k) { const h = O.hand, n = h.my.place[k].length + h.newc[k].length; return n >= (k === 'top' ? 3 : 5); }
+function olAdvance() { const h = O.hand; if (!olFull(h.active)) return; for (const k of ['bot', 'mid', 'top']) if (!olFull(k)) { h.active = k; return; } }
+function olLimit() { const h = O.hand; return h.my.fl ? 13 : h.street ? 2 : 5; }
+function olCanAct() { const h = O.hand; return O.phase === 'play' && h && h.my && h.my.hand.length && !h.waiting; }
+function olPlace(c) { const h = O.hand; if (!olCanAct() || h.order.length >= olLimit()) return; olAdvance(); if (olFull(h.active)) return; h.newc[h.active].push(c); h.order.push(h.active); olAdvance(); olRender(); }
+function olUnplace(row, c) { const h = O.hand; if (!olCanAct()) return; const i = h.newc[row].indexOf(c); if (i < 0) return; h.newc[row].splice(i, 1); const j = h.order.lastIndexOf(row); if (j >= 0) h.order.splice(j, 1); h.active = row; olRender(); }
+function olUndo() { const h = O.hand; if (!olCanAct() || !h.order.length) return; const r = h.order.pop(); h.newc[r].pop(); h.active = r; olRender(); }
+function olClear() { const h = O.hand; if (!olCanAct()) return; olResetNew(); olRender(); }
+function olSwap() { const h = O.hand; if (!olCanAct() || h.my.place.mid.length || h.my.place.bot.length) return; [h.newc.mid, h.newc.bot] = [h.newc.bot, h.newc.mid]; h.order = h.order.map(r => r === 'mid' ? 'bot' : r === 'bot' ? 'mid' : r); olRender(); }
+function olGo() {
+  const h = O.hand; if (!olCanAct() || h.order.length !== olLimit()) return;
+  const my = h.my; const used = new Set([...h.newc.top, ...h.newc.mid, ...h.newc.bot]);
+  const disc = my.hand.filter(c => !used.has(c));
+  for (const k of ['top', 'mid', 'bot']) my.place[k].push(...h.newc[k]);
+  my.disc.push(...disc);
+  if (my.fl) send({ t: 'flmove', hn: h.hn, id: O.id, place: my.place, discard: disc });
+  else send({ t: 'move', hn: h.hn, street: h.street, id: O.id, add: h.newc, discard: h.street ? disc[0] : null });
+  my.hand = []; h.newc = emptyP(); h.order = []; h.waiting = true; olRender();
+}
+function olTimeout() {
+  const h = O.hand; const used = new Set([...h.newc.top, ...h.newc.mid, ...h.newc.bot]);
+  const rest = h.my.hand.filter(c => !used.has(c)).sort((a, b) => b - a);
+  while (h.order.length < olLimit() && rest.length) { const k = ['bot', 'mid', 'top'].find(r => !olFull(r)); if (!k) break; h.newc[k].push(rest.shift()); h.order.push(k); }
+  h.toast = '時間切れ：自動で配置しました'; olGo();
+}
+setInterval(() => {
+  const c = $('olClock'), h = O.hand;
+  const on = mode === 'ol' && h && h.tlim > 0 && olCanAct();
+  c.hidden = !on; if (!on) return;
+  const left = Math.max(0, h.tlim - (performance.now() - h.turnStart) / 1000);
+  c.innerHTML = `残り <b class="num">${left.toFixed(1)}</b>秒`; c.classList.toggle('warn', left <= 10);
+  if (left <= 0) olTimeout();
+}, 100);
+function olRenderLobby() {
+  const L = $('olLobby');
+  const err = O.err ? `<div class="olerr">${esc(O.err)}</div>` : '';
+  const hostGone = O.hostGone ? '<div class="olerr">ホストが退出しました。退出して作り直してください。</div>' : '';
+  if (O.phase === 'off' || O.phase === 'connecting') {
+    L.innerHTML = `<div class="lobby">${err}
+      <label>名前<input id="olName" maxlength="12" value="${esc(O.name)}" placeholder="例：ゆーま" autocomplete="nickname"></label>
+      <div class="rowb"><button class="btn pri" id="olCreate" ${O.phase === 'connecting' ? 'disabled' : ''}>ルームを作る</button></div>
+      <div class="rowb"><label>ルーム番号<input id="olCode" inputmode="numeric" maxlength="4" placeholder="4桁"></label><button class="btn" id="olJoin" ${O.phase === 'connecting' ? 'disabled' : ''}>参加する</button></div>
+      <p class="olnote">${O.phase === 'connecting' ? '接続中…' : SB_URL ? 'ルームを作ったら、友だちにルーム番号を伝えて同じ番号で参加してもらいます（2〜3人）。※ claude.ai 上のプレビューでは通信が制限されて動きません。GitHub Pages の公開URLで遊んでください。' : '※ 現在はテスト接続です：同じブラウザの別タブ同士でだけ対戦できます。'}</p></div>`;
+    return;
+  }
+  const plist = O.peers.map(p => `<li><span>${esc(p.name)}${p.id === O.id ? '（あなた）' : ''}</span>${p.host ? '<span class="host">ホスト</span>' : ''}</li>`).join('');
+  L.innerHTML = `<div class="lobby">${err}${hostGone}
+    <div><div class="olnote">ルーム番号</div><div class="code">${esc(O.room)}</div></div>
+    <ul class="plist">${plist}</ul>
+    ${O.isHost ? `<div class="rowb"><label>制限時間（各手番）<select id="olT"><option value="0">なし</option><option value="60">60秒</option><option value="90">90秒</option><option value="120">120秒</option></select></label><button class="btn pri" id="olStart" ${O.peers.length < 2 ? 'disabled' : ''}>ゲーム開始（${Math.min(3, O.peers.length)}人）</button></div>
+    <p class="olnote">ジョーカー${cfg.j}枚・継続条件は画面上の設定を使います。4人目以降は観戦になります。</p>` : '<p class="olnote">ホストが開始するのを待っています…</p>'}
+    <div class="rowb"><button class="btn" id="olLeave2">退出</button></div></div>`;
+  if ($('olT')) $('olT').value = store.get('olT', 0);
+}
+function olRender() {
+  if (mode !== 'ol') return;
+  const inGame = (O.phase === 'play' || O.phase === 'done') && O.hand;
+  $('olLobby').hidden = !!inGame; $('olGame').hidden = !inGame;
+  $('olStatus').textContent = O.phase === 'off' ? 'オンライン対戦' : O.phase === 'connecting' ? '接続中…' : `ルーム ${O.room}${O.tp && !O.tp.online ? '（テスト接続）' : ''}`;
+  olRenderTot();
+  if (!inGame) { $('olTotal').hidden = true; olRenderLobby(); return; }
+  const h = O.hand, my = h.my, seated = !!my;
+  const others = h.seats.filter(s => s.id !== O.id);
+  const done = O.phase === 'done';
+  $('olOpps').innerHTML = others.map(s => {
+    const b = h.boards[s.id] || emptyP(), fl = h.fl[s.id];
+    const pts = h.res ? h.res.pts[s.id] : null;
+    const st = done ? '' : fl ? (h.prog.fldone || []).includes(s.id) ? '配置済み' : '配置中…' : (h.prog.done || []).includes(s.id) ? '確定済み' : '考え中…';
+    const head = `<h3><span>${esc(s.name)} ${fl ? `<span class="tag">ファンタジー${fl}枚</span>` : ''}</span><span class="num">${pts != null ? (pts > 0 ? '+' : '') + pts : `<span class="wait">${st}</span>`}</span></h3>`;
+    if (fl && !done) return `<div class="opp">${head}<div class="hid">ファンタジー中（終了時に公開）</div></div>`;
+    return `<div class="opp">${head}${[['top', '上', 3], ['mid', '中', 5], ['bot', '下', 5]].map(([k, nm, n]) => `<div class="orow"><em>${nm}</em>${b[k].map(c => cardHTML(c)).join('')}${'<span class="sl"></span>'.repeat(n - b[k].length)}</div>`).join('')}</div>`;
+  }).join('');
+  if (!seated) { $('olBoard').innerHTML = '<p class="olnote">観戦中です</p>'; $('olHand').innerHTML = ''; }
+  else {
+    const nc = h.newc || emptyP();
+    const comb = { top: my.place.top.concat(nc.top), mid: my.place.mid.concat(nc.mid), bot: my.place.bot.concat(nc.bot) };
+    const ev = liveEval(comb);
+    $('olBoard').innerHTML = ROWS.map(([k, name, n]) => {
+      const o = ev.rows ? ev.rows[k] : ev.partial[k]; const subs = {};
+      if (o && o.sub.length) { let i = 0; comb[k].forEach(c => { if (c >= 52) subs[c] = o.sub[i++]; }); }
+      const cs = my.place[k].map(c => cardHTML(c, { cls: ' lock', sub: subs[c] })).join('') + nc[k].map(c => cardHTML(c, { btn: true, cls: ' newc', sub: subs[c] })).join('') + '<span class="slot"></span>'.repeat(n - comb[k].length);
+      return `<div class="row${h.active === k && olCanAct() ? ' on' : ''}" data-row="${k}"><div class="lab">${name}<span>${n}枚</span></div><div class="slots">${cs}<div class="info">${rowInfo(k, ev)}</div></div></div>`;
+    }).join('');
+    $('olFoul').style.display = ev.foul && !done ? 'block' : 'none';
+    const used = new Set([...nc.top, ...nc.mid, ...nc.bot]);
+    $('olHand').innerHTML = done ? '' : my.hand.filter(c => !used.has(c)).sort((a, b) => b - a).map(c => cardHTML(c, { btn: true })).join('');
+    $('olDisc').innerHTML = my.disc.length ? '捨て札 ' + my.disc.map(c => cardHTML(c)).join('') : '';
+    const tt = $('olTotal'); tt.hidden = done; tt.classList.toggle('bad', !!ev.foul);
+    tt.innerHTML = ev.foul ? 'バースト' : `合計 <b class="num">${ev.roy}</b>点${ev.stay ? '<span class="stay">＋継続</span>' : ''}`;
+  }
+  const STR = ['1st', '2nd', '3rd', '4th', '5th'];
+  let lab = '', wait = '';
+  if (done) lab = 'ハンド終了';
+  else if (!seated) lab = '観戦中';
+  else if (my.fl) lab = h.waiting ? 'ファンタジー配置済み：他のプレイヤーを待っています' : `ファンタジー ${my.fl}枚：13枚を配置（${h.order.length}/13）`;
+  else if (h.waiting || !my.hand.length) lab = `${STR[Math.min(h.street, 4)]}：確定済み、他のプレイヤーを待っています`;
+  else lab = `${STR[h.street]}：${h.street ? '3枚中2枚を配置' : '5枚すべて配置'}（${h.order.length}/${olLimit()}）`;
+  if (h.toast && !done) wait = h.toast;
+  $('olHandLab').textContent = lab; $('olWait').textContent = wait;
+  $('olGo').disabled = !olCanAct() || h.order.length !== olLimit();
+  $('olGo').textContent = seated && my.fl ? '確定' : h.street === 4 ? '確定してショーダウン' : '確定';
+  $('olUndo').disabled = $('olClear').disabled = !olCanAct() || !h.order.length;
+  $('olSwap').disabled = !olCanAct() || my.place.mid.length > 0 || my.place.bot.length > 0;
+  $('olNext').hidden = !(done && O.isHost); $('olAbort').hidden = !(O.isHost && !done);
+  $('olRes').innerHTML = done ? olResHTML() : '';
+}
+function olResHTML() {
+  const h = O.hand, m = h.res;
+  let t = `<div class="vres"><h3>ショーダウン</h3><div class="scroll"><table><thead><tr><th>プレイヤー</th><th>役（上 / 中 / 下）</th><th>ロイヤリティ</th><th>このハンド</th><th>次</th></tr></thead><tbody>`;
+  for (const s of h.seats) {
+    const b = m.boards[s.id], r = scoreArrangement(b.top, b.mid, b.bot, h.rule, PRI), p = m.pts[s.id], nf = m.nextFL[s.id];
+    t += `<tr><td>${esc(s.name)}${s.id === O.id ? '（あなた）' : ''}${h.fl[s.id] ? '（FL）' : ''}</td><td>${r.foul ? '<span class="neg">バースト</span>' : `${handName(r.rows.top.v)} / ${handName(r.rows.mid.v)} / ${handName(r.rows.bot.v)}`}</td><td class="num">${r.foul ? 0 : r.roy}</td><td class="num ${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</td><td>${nf ? `ファンタジー${nf}枚` : '—'}</td></tr>`;
+  }
+  t += '</tbody></table></div>';
+  if (h.my && h.my.fl && h.opt) {
+    const b = m.boards[O.id], r = scoreArrangement(b.top, b.mid, b.bot, h.rule, PRI), opt = h.opt;
+    const miss = !r.foul && opt.stay && !r.stay, loss = r.foul ? opt.roy : opt.roy - r.roy;
+    t += `<p style="margin:12px 0 0;font-weight:700">あなたのファンタジーの理論値：${opt.roy}点${opt.stay ? '＋継続' : ''} → ${!r.foul && !miss && loss <= 0 ? '<span class="pos">理論値達成！</span>' : `<span class="neg">${r.foul ? 'バースト' : miss ? '継続を逃しました' : `−${loss}点`}</span>`}</p>`;
+    t += miniBoard(opt.stay ? '理論値（継続優先）' : '理論値', opt, opt.roy + '点' + (opt.stay ? '＋継続' : ''));
+  }
+  t += `<p class="calc" style="margin:10px 0 0">${O.isHost ? '「次のハンド」で続けます。' : 'ホストが次のハンドを始めるのを待っています。'}</p></div>`;
+  return t;
+}
+function olRenderTot() {
+  const T = O.tot;
+  if (!T) { $('olTot').innerHTML = '<p class="empty">ハンドが終わると表示されます</p>'; return; }
+  $('olTot').innerHTML = `<div class="calc" style="margin-bottom:6px">${T.hands}ハンド</div><div class="stats">${Object.keys(T.totals).map(id => `<div><span>${esc(T.names[id] || '?')}${id === O.id ? '（あなた）' : ''}</span><b class="num">${T.totals[id] > 0 ? '+' : ''}${T.totals[id]}</b></div>`).join('')}</div>`;
+}
+$('olLobby').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'olCreate') olEnter(String(1000 + Math.floor(Math.random() * 9000)), true);
+  else if (b.id === 'olJoin') { const c = ($('olCode').value || '').trim(); if (!/^\d{4}$/.test(c)) { O.err = 'ルーム番号は4桁の数字です'; olRender(); return; } olEnter(c, false); }
+  else if (b.id === 'olStart') { store.set('olT', +$('olT').value); hostStart(); }
+  else if (b.id === 'olLeave2') olLeave();
+});
+$('olBoard').addEventListener('click', e => {
+  const card = e.target.closest('button.c'), row = e.target.closest('.row');
+  if (!row || !olCanAct()) return;
+  if (card) olUnplace(row.dataset.row, +card.dataset.c); else { O.hand.active = row.dataset.row; olRender(); }
+});
+$('olHand').addEventListener('click', e => { const card = e.target.closest('button.c'); if (card) olPlace(+card.dataset.c); });
+$('olGo').onclick = olGo; $('olUndo').onclick = olUndo; $('olClear').onclick = olClear; $('olSwap').onclick = olSwap;
+$('olNext').onclick = () => { if (O.isHost && O.phase === 'done') hostStart(); };
+$('olAbort').onclick = hostAbort; $('olLeave').onclick = olLeave;
+window.addEventListener('beforeunload', () => { if (O.tp) O.tp.close(); });
 
 bindCfg(); setMode(store.get('mode', 'practice'));
 }
